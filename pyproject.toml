@@ -1,0 +1,12 @@
+[project]
+name = "agent-trading"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+# Tests marked `mt5` need a logged-in MetaTrader 5 terminal (Windows only).
+# They are skipped by default; run them with `pytest -m mt5`.
+addopts = "-m 'not mt5'"
+markers = ["mt5: requires a logged-in MetaTrader 5 terminal on Windows"]

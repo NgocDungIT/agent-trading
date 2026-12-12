@@ -1,0 +1,63 @@
+# Non-secret settings. Secrets live in .env only.
+
+symbols:
+  XAUUSD:
+    # Optional exact broker name (e.g. XAUUSDm) when auto-detection is ambiguous.
+    broker_symbol: null
+    # Max spread in price units. PLACEHOLDER: calibrate against real Exness spreads before phase 4.
+    max_spread_price: 0.50
+  BTCUSD:
+    broker_symbol: null
+    max_spread_price: 30.0
+
+data:
+  # Closed bars fetched per timeframe (brief: at least 300). 600 lets EMA200 warm up: its SMA seed
+  # still weighs ~37% after 300 bars but ~2% after 600. Brokers with less history return what they have.
+  bars: 600
+  min_bars: 250      # fewer than this -> skip the symbol; must cover the longest indicator (EMA200)
+  # MT5 bar/tick times are in broker server time. Exness server time is assumed GMT+0;
+  # verify in phase 1 and change if needed.
+  server_utc_offset_hours: 0
+
+indicators:
+  ema_periods: [20, 50, 200]
+  ema_slope_period: 50
+  ema_slope_lookback: 10
+  rsi_period: 14
+  atr_period: 14
+  fractal_left: 2
+  fractal_right: 2
+  zone_tolerance_atr: 0.5   # swings within 0.5 x ATR of their timeframe form one zone
+
+# Trading sessions in UTC hours, [start, end). Overlaps are allowed.
+sessions_utc:
+  asia: [0, 9]
+  europe: [7, 16]
+  us: [12, 21]
+
+# Free text passed to Claude (e.g. this week's Fed calendar).
+macro_context: ""
+
+# Multi-timeframe agreement rules (used from phase 3).
+rules:
+  min_abs_total_score: 3
+  min_zone_distance_atr_d1: 1.0
+  full_size_multiplier: 1.0     # W1 and D1 agree, H4 setup agrees
+  partial_size_multiplier: 0.5  # D1 has direction, W1 neutral
+
+# Risk manager (used from phase 4). Values from the project brief; do not loosen.
+risk:
+  risk_per_trade_pct: 1.0
+  sl_min_atr_h4: 0.5
+  sl_max_atr_h4: 3.0
+  min_rr: 1.5
+  max_positions_per_symbol: 1
+  max_lot: 1.0                  # PLACEHOLDER: absolute lot cap, confirm before phase 4
+  daily_loss_limit_pct: 3.0
+  weekly_loss_limit_pct: 6.0
+  news_blackout_minutes: 60
+  news_blackout_symbols: [XAUUSD]
+  news_events_utc: []           # e.g. ["2026-12-16T13:30:00Z"]
+  block_btc_weekend: true
+  semi_auto_approval_minutes: 30
+  semi_auto_max_drift_atr_h4: 0.3
