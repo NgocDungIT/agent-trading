@@ -4,8 +4,8 @@ Long rules (shorts mirror them):
 - W1 and D1 point up (W1 neutral halves the size; W1 against D1 or D1 neutral means no trade).
 - A D1 pullback reaches the EMA20-EMA50 band, or a nearby D1 support zone, on quiet tick volume.
 - An H4 close above the latest H4 swing high formed during the pullback triggers the entry.
-- SL sits beyond the pullback extreme, kept within [1, 3] x ATR D1; the nearest opposing W1/D1 zone
-  must be at least 1 x ATR D1 away and at least `min_rr` times the SL distance.
+- SL sits beyond the pullback extreme, kept within [1, 3] x ATR D1. Opposing support/resistance
+  zones do not block the entry; R:R comes from TP1 at `tp1_r` (>= `min_rr`, enforced by config).
 - Half the position closes at 2R and the stop moves to entry (unless already better); a chandelier
   stop then trails the rest. Stops only ever move in the position's favour.
 
@@ -14,7 +14,6 @@ Every function sees only the closed bars it is given.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -224,10 +223,8 @@ def h4_trigger(h4: pd.DataFrame, setup: Setup, cfg: IndicatorConfig) -> bool:
     return s * (last - level) > 0 and s * (prev - level) <= 0
 
 
-def plan_entry(
-    setup: Setup, entry: float, atr_d1: float, zones: list[ind.Zone], app: AppSettings
-) -> tuple[EntryPlan | None, str]:
-    """SL, TP1 and the zone/R:R checks for a fill at `entry`. `zones` are the W1 and D1 zones."""
+def plan_entry(setup: Setup, entry: float, atr_d1: float, app: AppSettings) -> tuple[EntryPlan | None, str]:
+    """SL and TP1 for a fill at `entry`, or the reason the stop cannot be placed."""
     s = sign(setup.side)
     cfg, risk = app.strategy, app.risk
     raw_sl = setup.pullback_extreme - s * cfg.sl_buffer_atr * atr_d1
@@ -237,14 +234,6 @@ def plan_entry(
     if distance > risk.sl_max_atr_d1 * atr_d1:
         return None, "sl_too_wide"
     distance = max(distance, risk.sl_min_atr_d1 * atr_d1)
-
-    resistance, support = ind.nearest_zones(zones, entry)
-    opposing = resistance if setup.side == "long" else support
-    room = math.inf if opposing is None else ind.zone_distance(opposing, entry)
-    if room < app.rules.min_zone_distance_atr_d1 * atr_d1:
-        return None, "zone_too_close"
-    if room / distance < risk.min_rr:
-        return None, "rr_below_min"
     return (
         EntryPlan(
             side=setup.side,

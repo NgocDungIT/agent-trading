@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Chiến lược bằng code và backtest (không gọi Claude)"
-status: in-progress
+status: completed
 priority: P1
 effort: "3d"
 dependencies: [3]
@@ -27,7 +27,7 @@ Mô tả cho lệnh mua. Lệnh bán dùng luật đối xứng.
 - W1 và D1 cùng `up`: size 100%.
 - D1 `up` và W1 `neutral`: size 50%.
 - W1 ngược hướng D1, hoặc D1 `neutral`: không có setup.
-- Giá cách vùng cản W1 hoặc D1 ngược hướng lệnh ít hơn 1×ATR D1: chặn (giữ nguyên luật của brief).
+- ~~Giá cách vùng cản W1 hoặc D1 ngược hướng lệnh ít hơn 1×ATR D1: chặn.~~ Người dùng bỏ luật này ngày 2026-12-13, sau khi xem kết quả backtest.
 
 **Setup nhịp hồi trên D1** (cả hai điều kiện phải đúng):
 - Đáy của một trong 3 nến D1 gần nhất chạm vùng nhịp hồi. Vùng nhịp hồi là khoảng giữa EMA20 và EMA50 D1, nới rộng thêm `pullback_buffer_atr` = 0.25×ATR D1 ở mỗi đầu. Ngoài ra, vùng hỗ trợ D1 gần nhất (nếu cách giá không quá 0.5×ATR D1) cũng được tính là vùng nhịp hồi.
@@ -44,7 +44,7 @@ Mô tả cho lệnh mua. Lệnh bán dùng luật đối xứng.
 - Vào lệnh market ở lần chạy kế tiếp, giá vào = ask.
 - SL thô = đáy thấp nhất của nhịp hồi − 0.25×ATR D1.
 - Khoảng cách SL phải nằm trong [1, 3]×ATR D1. Ngắn hơn 1×ATR D1 thì đẩy SL ra đúng 1×ATR D1. Dài hơn 3×ATR D1 thì bỏ setup.
-- R:R: khoảng cách tới vùng cản W1/D1 ngược hướng gần nhất chia cho khoảng cách SL phải ≥ 1.5. Không có vùng cản nào thì cho qua.
+- ~~R:R tính tới vùng cản ngược hướng ≥ 1.5.~~ Đã bỏ cùng với luật vùng cản. R:R ≥ 1.5 giờ được đảm bảo bằng TP1 đặt ở 2R (config bắt buộc `tp1_r ≥ min_rr`).
 - TP1 = giá vào + 2R. Đóng 50% khối lượng ở TP1, rồi dời SL của phần còn lại về giá vào.
 - Phần còn lại không có TP. Stop dời theo kiểu chandelier: đỉnh cao nhất kể từ lúc vào lệnh − 3×ATR D1. Mỗi lần nến H4 đóng thì tính lại, **và chỉ được kéo SL lên, không bao giờ hạ xuống.**
 
@@ -89,7 +89,7 @@ Tất cả tham số đặt trong `settings.yaml`, mục `strategy`. Giới hạ
 
 ## Trạng thái (2026-12-13)
 
-Đã viết xong code và test. `pytest`: 143 passed. Đã xuất lịch sử dài vào `data/history`: XAUUSD có 16,580 nến H4, BTCUSD có 19,505 nến H4. Kết quả backtest: [backtest-261213-0127-phase-4-baseline.md](../reports/backtest-261213-0127-phase-4-baseline.md). **Đang chờ người dùng quyết định** về luật vùng cản, bộ lọc khối lượng và BTCUSD.
+Đã viết xong code và test. `pytest`: 143 passed. Đã xuất lịch sử dài vào `data/history`: XAUUSD có 16,580 nến H4, BTCUSD có 19,505 nến H4. Kết quả backtest: [backtest-261213-0127-phase-4-baseline.md](../reports/backtest-261213-0127-phase-4-baseline.md). **Người dùng quyết định ngày 2026-12-13:** bỏ luật vùng cản (gồm cả R:R tính tới vùng cản), và tắt bộ lọc khối lượng. Với các luật mới, backtest cho kết quả sau. XAUUSD có 61 lệnh, profit factor 2.23, avg R 0.57, max drawdown 4.9%. BTCUSD có 48 lệnh, profit factor 1.00. Còn mở hai câu hỏi: có tiếp tục với BTCUSD không, và có giữ size 50% khi W1 neutral không.
 
 Những điểm khác so với plan:
 - **Bỏ luật "giá đóng D1 không thấp hơn EMA50 − 0.5×ATR D1".** Hướng `up` đã đòi giá đóng nằm trên EMA50, nên luật này không bao giờ có tác dụng. Config giờ bắt buộc `strategy.pullback_ema_slow` bằng `indicators.ema_slope_period`.

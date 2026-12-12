@@ -54,3 +54,14 @@ Với XAUUSD, lệnh size 100% (W1 và D1 cùng hướng) có kết quả tốt 
 2. **Bộ lọc khối lượng:** dữ liệu cho thấy nên tắt mặc định, hoặc chỉ giữ làm thông tin cho Claude.
 3. **BTCUSD:** chiến lược này không cho thấy lợi thế với BTCUSD. Có thể chỉ chạy XAUUSD, hoặc cần một chiến lược khác cho BTC.
 4. **Size 50% khi W1 neutral:** đóng góp ít. Có thể bỏ trường hợp này để chỉ vào lệnh khi W1 và D1 cùng hướng.
+
+## Quyết định của người dùng (2026-12-13)
+
+- Bỏ luật vùng cản, gồm cả phần R:R tính tới vùng cản. R:R ≥ 1.5 giờ được đảm bảo bằng TP1 ở 2R.
+- Tắt bộ lọc khối lượng.
+
+Với các luật mới (`python -m scripts.backtest`), kết quả khớp với lần chẩn đoán "tắt luật vùng cản và R:R, tắt bộ lọc khối lượng" ở bảng trên:
+- XAUUSD: 61 lệnh, win 46%, avg R 0.57, profit factor 2.23, max drawdown 4.9%. Lãi kép: +36.0%.
+- BTCUSD: 48 lệnh, win 27%, avg R 0.03, profit factor 1.00, max drawdown 9.1%.
+
+Còn mở: có tiếp tục với BTCUSD không, và có giữ size 50% khi W1 neutral không.

@@ -19,9 +19,7 @@ def loose(app):
     """Settings that let the synthetic data trade, so the replay exercises entries and exits."""
     return app.model_copy(
         update={
-            "strategy": app.strategy.model_copy(update={"volume_filter": False}),
-            "rules": app.rules.model_copy(update={"min_zone_distance_atr_d1": 0.0}),
-            "risk": app.risk.model_copy(update={"min_rr": 0.0, "sl_max_atr_d1": 50.0}),
+            "risk": app.risk.model_copy(update={"sl_max_atr_d1": 50.0}),
         }
     )
 

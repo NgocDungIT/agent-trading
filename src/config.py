@@ -133,7 +133,6 @@ class WyckoffConfig(_Strict):
 
 
 class RulesConfig(_Strict):
-    min_zone_distance_atr_d1: float = Field(default=1.0, ge=0)
     full_size_multiplier: float = Field(default=1.0, gt=0, le=1)
     partial_size_multiplier: float = Field(default=0.5, gt=0, le=1)
 
@@ -146,7 +145,7 @@ class StrategyConfig(_Strict):
     pullback_buffer_atr: float = Field(default=0.25, ge=0)
     pullback_lookback_d1: int = Field(default=3, ge=1)
     support_zone_max_distance_atr: float = Field(default=0.5, ge=0)
-    volume_filter: bool = True
+    volume_filter: bool = False
     pullback_max_rel_volume: float = Field(default=1.0, gt=0)
     pullback_wide_range_atr: float = Field(default=1.2, gt=0)
     setup_expiry_d1_bars: int = Field(default=5, ge=1)
@@ -198,6 +197,13 @@ class AppSettings(_Strict):
     rules: RulesConfig = RulesConfig()
     strategy: StrategyConfig = StrategyConfig()
     risk: RiskConfig
+
+    @model_validator(mode="after")
+    def _tp1_meets_min_rr(self) -> AppSettings:
+        # With no opposing-zone check, the reward side of R:R is TP1 itself.
+        if self.strategy.tp1_r < self.risk.min_rr:
+            raise ValueError(f"strategy.tp1_r ({self.strategy.tp1_r}) must be at least risk.min_rr ({self.risk.min_rr})")
+        return self
 
     @model_validator(mode="after")
     def _pullback_band_uses_the_trend_ema(self) -> AppSettings:

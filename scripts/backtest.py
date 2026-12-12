@@ -54,7 +54,6 @@ class BacktestResult:
 class _Context:
     d1_closed: int  # how many raw D1 bars had closed when this context was built
     d1_last: pd.Timestamp  # newest bar of the (Sunday-merged) D1 window
-    zones: list[ind.Zone]
     atr_d1: float
 
 
@@ -127,7 +126,7 @@ def run_backtest(
         # 1. A trigger from the previous close fills at this bar's open.
         if pending is not None and context is not None:
             entry = opens[i] + (ask_shift if pending.side == "long" else 0.0)
-            plan, reason = st.plan_entry(pending, entry, context.atr_d1, context.zones, app)
+            plan, reason = st.plan_entry(pending, entry, context.atr_d1, app)
             result.reasons[reason] += 1
             if plan is not None:
                 position = st.open_position(plan, time)
@@ -162,8 +161,7 @@ def run_backtest(
                 context = replace(context, d1_closed=d1_closed)
             else:
                 atr_d1 = float(ind.atr(d1, app.indicators.atr_period).iloc[-1])
-                zones = st.key_zones(w1, app.indicators) + st.key_zones(d1, app.indicators)
-                context = _Context(d1_closed, d1.index[-1], zones, atr_d1)
+                context = _Context(d1_closed, d1.index[-1], atr_d1)
                 if result.first_bar is None:
                     result.first_bar = time  # first bar with enough W1/D1 history to trade
                 if position is None:

@@ -94,11 +94,19 @@ def test_d1_neutral_blocks(app):
     assert st.find_pullback_setup(weekly(), d1, app) == (None, "d1_neutral")
 
 
-def test_volume_filter_blocks_a_busy_pullback_unless_disabled(app):
+def with_volume_filter(app):
+    return app.model_copy(update={"strategy": app.strategy.model_copy(update={"volume_filter": True})})
+
+
+def test_volume_filter_is_off_by_default(app):
+    assert app.strategy.volume_filter is False
     busy = quiet_pullback(trend_frame(), factor=1.5)
-    assert st.find_pullback_setup(weekly(), busy, app) == (None, "pullback_volume_high")
-    off = app.model_copy(update={"strategy": app.strategy.model_copy(update={"volume_filter": False})})
-    assert st.find_pullback_setup(weekly(), busy, off)[1] == "setup"
+    assert st.find_pullback_setup(weekly(), busy, app)[1] == "setup"
+
+
+def test_volume_filter_blocks_a_busy_pullback_when_enabled(app):
+    busy = quiet_pullback(trend_frame(), factor=1.5)
+    assert st.find_pullback_setup(weekly(), busy, with_volume_filter(app)) == (None, "pullback_volume_high")
 
 
 def test_climax_bar_against_the_trend_blocks(app):
@@ -107,7 +115,7 @@ def test_climax_bar_against_the_trend_blocks(app):
     k = d1.index[290]
     d1.loc[k, "low"] -= 6
     d1.loc[k, "tick_volume"] = 3000.0
-    assert st.find_pullback_setup(weekly(), d1, app) == (None, "pullback_climax_bar")
+    assert st.find_pullback_setup(weekly(), d1, with_volume_filter(app)) == (None, "pullback_climax_bar")
 
 
 def test_no_pullback_when_price_stays_far_above_the_band(app):
@@ -231,33 +239,31 @@ def test_h4_trigger_short(app):
 
 
 def test_plan_entry_pushes_a_tight_stop_out_to_one_atr(app):
-    plan, reason = st.plan_entry(make_setup(extreme=95.0), 100.0, 10.0, [], app)
+    plan, reason = st.plan_entry(make_setup(extreme=95.0), 100.0, 10.0, app)
     assert reason == "entry"
     assert (plan.sl, plan.tp1, plan.risk_distance) == pytest.approx((90.0, 120.0, 10.0))
 
 
 def test_plan_entry_keeps_a_structural_stop_inside_the_bounds(app):
-    plan, _ = st.plan_entry(make_setup(extreme=82.5), 100.0, 10.0, [], app)  # raw SL 80 = 2 ATR
+    plan, _ = st.plan_entry(make_setup(extreme=82.5), 100.0, 10.0, app)  # raw SL 80 = 2 ATR
     assert (plan.sl, plan.tp1) == pytest.approx((80.0, 140.0))
 
 
 @pytest.mark.parametrize(
-    ("extreme", "zones", "reason"),
+    ("extreme", "reason"),
     [
-        (60.0, [], "sl_too_wide"),  # raw SL 57.5 is 4.25 ATR away
-        (105.0, [], "entry_beyond_stop"),  # filled below the pullback low minus the buffer
-        (95.0, [ind.Zone(105, 106, 2)], "zone_too_close"),  # 5 < 1 ATR
-        (95.0, [ind.Zone(112, 113, 2)], "rr_below_min"),  # 12 / 10 = 1.2 < 1.5
-        (95.0, [ind.Zone(116, 118, 2), ind.Zone(80, 82, 3)], "entry"),  # support below does not matter
+        (60.0, "sl_too_wide"),  # raw SL 57.5 is 4.25 ATR away
+        (105.0, "entry_beyond_stop"),  # filled below the pullback low minus the buffer
+        (72.5, "entry"),  # raw SL 70 is exactly 3 ATR away
     ],
 )
-def test_plan_entry_rejections(app, extreme, zones, reason):
-    assert st.plan_entry(make_setup(extreme=extreme), 100.0, 10.0, zones, app)[1] == reason
+def test_plan_entry_stop_bounds(app, extreme, reason):
+    assert st.plan_entry(make_setup(extreme=extreme), 100.0, 10.0, app)[1] == reason
 
 
 def test_plan_entry_short(app):
-    plan, reason = st.plan_entry(make_setup("short", extreme=104.0), 100.0, 10.0, [ind.Zone(80, 84, 2)], app)
-    assert reason == "entry"  # support 16 away: 1.6 R
+    plan, reason = st.plan_entry(make_setup("short", extreme=104.0), 100.0, 10.0, app)
+    assert reason == "entry"
     assert (plan.sl, plan.tp1) == pytest.approx((110.0, 80.0))
 
 

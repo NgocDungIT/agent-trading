@@ -29,7 +29,7 @@ def test_repository_settings_match_brief_thresholds(tmp_path):
     # SL bounds moved from [0.5, 3] x ATR H4 to [1, 3] x ATR D1 by the owner on 2026-12-13.
     assert (app.risk.sl_min_atr_d1, app.risk.sl_max_atr_d1) == (1.0, 3.0)
     assert (app.risk.daily_loss_limit_pct, app.risk.weekly_loss_limit_pct) == (3.0, 6.0)
-    assert app.rules.min_zone_distance_atr_d1 == 1.0
+    assert app.strategy.volume_filter is False  # turned off by the owner on 2026-12-13
     assert (app.strategy.tp1_r, app.strategy.tp1_close_fraction, app.strategy.trail_atr_d1) == (2.0, 0.5, 3.0)
 
 
@@ -113,3 +113,8 @@ def test_min_bars_must_cover_h4_same_time_of_day_volume(tmp_path):
 def test_pullback_band_must_use_the_trend_ema(tmp_path):
     with pytest.raises(ConfigError, match="pullback_ema_slow"):
         load_yaml(tmp_path, "risk: {max_lot: 1}\nstrategy: {pullback_ema_slow: 100}\n")
+
+
+def test_tp1_must_meet_min_rr(tmp_path):
+    with pytest.raises(ConfigError, match="tp1_r"):
+        load_yaml(tmp_path, "risk: {max_lot: 1}\nstrategy: {tp1_r: 1.2}\n")

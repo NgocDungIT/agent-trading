@@ -27,7 +27,7 @@ Setup đã được Claude duyệt phải đi qua RiskManager rồi mới đư�
 ## Requirements (mục 7 và 8 của brief, cập nhật 2026-12-13)
 
 - Lot tính từ khoảng cách SL dựa trên `tick_value`, `tick_size`, `volume_min/max/step`, kèm giới hạn lot tối đa tuyệt đối. Rủi ro = 1% × hệ số size (100% hoặc 50%).
-- Bắt buộc có SL. **Khoảng cách SL phải nằm trong [1, 3]×ATR D1** (người dùng đổi từ [0.5, 3]×ATR H4 ngày 2026-12-13). R:R tới vùng cản ngược hướng gần nhất ≥ 1.5.
+- Bắt buộc có SL. **Khoảng cách SL phải nằm trong [1, 3]×ATR D1** (người dùng đổi từ [0.5, 3]×ATR H4 ngày 2026-12-13). R:R ≥ 1.5 được đảm bảo bằng TP1 ở 2R. Luật vùng cản đã bỏ ngày 2026-12-13.
 - Mỗi symbol chỉ 1 vị thế mở. Ngưỡng spread riêng cho từng symbol.
 - Lỗ ngày ≥ 3% hoặc lỗ tuần ≥ 6% thì dừng mở lệnh mới đến hết kỳ.
 - News blackout ±60 phút. BTC mặc định không mở lệnh mới vào thứ Bảy và Chủ Nhật.
