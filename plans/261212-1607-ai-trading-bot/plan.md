@@ -1,7 +1,7 @@
 ---
 title: "AI Trading Bot XAUUSD & BTCUSD trên Exness MT5"
 description: "Bot phân tích đa khung W1/D1/H4 với Claude (claude -p) làm bộ não, rules và risk bằng code cứng có quyền phủ quyết, thực thi qua MT5."
-status: pending
+status: in-progress
 priority: P1
 effort: 12d
 branch: main
@@ -25,8 +25,8 @@ Phase 1 là phần chuẩn bị máy Mac. Từ phase 2 trở đi khớp với "G
 
 | # | Phase | Brief | Effort | Status |
 |---|-------|-------|--------|--------|
-| 1 | [Cài đặt Mac công ty và kiểm chứng MT5](./phase-01-mac-setup-and-mt5-spike.md) | — | 3h | Pending |
-| 2 | [Nền tảng: config, MT5Client, data, chỉ báo, snapshot](./phase-02-foundation.md) | Giai đoạn 1 | 2d | Pending |
+| 1 | [Cài đặt Mac công ty và kiểm chứng MT5](./phase-01-mac-setup-and-mt5-spike.md) | — | 3h | In progress |
+| 2 | [Nền tảng: config, MT5Client, data, chỉ báo, snapshot](./phase-02-foundation.md) | Giai đoạn 1 | 2d | In progress (chờ dữ liệu thật) |
 | 3 | [Analyzer, rules, SIGNAL_ONLY, Telegram, journal](./phase-03-analyzer-signal-only.md) | Giai đoạn 2 | 2d | Pending |
 | 4 | [Risk, executor, SEMI_AUTO, kill switch](./phase-04-risk-executor-semi-auto.md) | Giai đoạn 3 | 3d | Pending |
 | 5 | [AUTO, scheduler, heartbeat, report, deploy](./phase-05-auto-scheduler-deploy.md) | Giai đoạn 4 | 2d | Pending |

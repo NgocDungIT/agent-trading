@@ -1,7 +1,7 @@
 ---
 phase: 1
 title: "Cài đặt Mac công ty và kiểm chứng MT5"
-status: pending
+status: in-progress
 priority: P1
 effort: "3h"
 dependencies: []
@@ -58,6 +58,17 @@ Trên Mac công ty, clone được repo, chạy được Python và `claude -p`,
     ```
     Thay `XAUUSDm` bằng tên thật vừa in ra. Làm tương tự với BTCUSD và khung W1/D1/H4.
 14. Ghi lại số nến W1 thực tế có được của BTCUSD. Số này quyết định ngưỡng thiếu nến ở phase 2.
+15. Kiểm tra XAUUSD có nến D1 ngắn vào Chủ Nhật không (giờ server GMT+0). Nếu có, nến này kéo ATR và swing xuống, cần quyết định có lọc bỏ không.
+16. Sau khi kết nối được tài khoản demo, chạy `python -m scripts.export_sample_data` để xuất CSV thật vào `data/sample/`, rồi chạy `pytest -m mt5` và `python -m src.main snapshot --symbol XAUUSD`.
+
+## Đã kiểm chứng trên máy Windows (2026-12-12)
+
+- `claude -p` (CLI 2.1.339) chạy với `--setting-sources "" --strict-mcp-config --tools "" --output-format json --json-schema ... --no-session-persistence --system-prompt-file ...`: exit 0, trả về `structured_output` đúng schema, mất khoảng 3 giây với `claude-haiku-5-5`.
+  - Trong context không có hook, CLAUDE.md hay skill nào.
+  - Vẫn có một khối do Claude Code tự chèn, gồm email tài khoản và thông tin môi trường (thư mục, hệ điều hành, ngày). Khối này vô hại với việc phân tích, nhưng cần biết.
+  - Lần thử này dùng đăng nhập Claude Code sẵn có trên máy, chưa thử với `CLAUDE_CODE_OAUTH_TOKEN`.
+- MT5 trên máy này: `mt5.initialize()` trả lỗi `(-6, 'Terminal: Authorization failed')`, vì terminal chưa đăng nhập tài khoản nào. **Cần đăng nhập tài khoản demo Exness** thì mới xuất được dữ liệu thật.
+- `pip install MetaTrader5` trên Windows x64 + Python 3.11: thành công (bản 5.0.6231).
 
 ## Kết quả (điền vào ngày thứ Hai)
 

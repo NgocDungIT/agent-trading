@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Nền tảng: config, MT5Client, data, chỉ báo, snapshot"
-status: pending
+status: in-progress
 priority: P1
 effort: "2d"
 dependencies: []
@@ -94,6 +94,17 @@ Analyzer/Claude, rules, risk, executor, Telegram, journal, scheduler. Interface 
 - `pytest -m mt5` trong Windows hoặc máy ảo có MT5: qua.
 - `python -m src.main snapshot --symbol XAUUSD` và `--symbol BTCUSD` với `MT5_BACKEND=mock` in JSON hợp lệ.
 - `git status` không có `.env` hay file `.db`.
+
+## Trạng thái (2026-12-12)
+
+Code và test đã xong. `pytest`: 58 passed, test `mt5` bị bỏ qua theo mặc định. Còn thiếu phần chạy với dữ liệu thật: xuất CSV vào `data/sample/`, chạy `pytest -m mt5` và lệnh `snapshot`. Phần này cần một terminal MT5 đã đăng nhập tài khoản demo (xem phase 1, bước 16).
+
+Khác so với kế hoạch ban đầu:
+- **Số nến lấy về là 600, không phải 300** (brief yêu cầu "ít nhất 300"). Lý do: EMA200 khởi tạo bằng SMA của 200 nến đầu. Sau 300 nến, giá trị khởi tạo này vẫn chiếm khoảng 37% EMA200, sau 600 nến chỉ còn khoảng 2%. Broker có ít lịch sử hơn thì lấy bao nhiêu dùng bấy nhiêu, miễn ≥ `min_bars`.
+- **Swing fractal:** bên trái so sánh `>`, bên phải `>=`. Với đỉnh phẳng (các nến bằng giá nhau), nến đầu tiên được tính là swing. Cách này vẫn không nhìn trước.
+- **Giờ server:** độ lệch lấy theo config (mặc định 0). Lệnh CLI cảnh báo khi tick mới nhất cho thấy một độ lệch khác. Mình không tự suy ra độ lệch, vì khi mọi thị trường đóng cửa thì tick đã cũ và suy ra sẽ sai.
+- **"Bây giờ"** là thời gian tick mới nhất của tất cả symbol được cấu hình. BTC giao dịch cả cuối tuần, nên các nến thứ Sáu của XAU được tính là đã đóng. Snapshot có thêm trường `tick_age_minutes`.
+- Config từ chối `min_bars` nhỏ hơn số nến mà chỉ báo cần (200 cho EMA200), và từ chối giờ tin tức không có múi giờ.
 
 ## Rủi ro
 

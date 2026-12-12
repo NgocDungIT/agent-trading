@@ -148,6 +148,6 @@ Gom tất cả thành object MarketSnapshot (pydantic) rồi serialize sang JSON
 | 3 | Nơi chạy | **Code và deploy trên Mac**, không dùng Windows VPS. MT5 chạy trong máy ảo Windows (đề xuất), hoặc dùng MetaApi nếu máy ảo không chạy được. Phase 1 của plan sẽ quyết định | Mục 2 (Windows VPS), mục 11 (README VPS) |
 | 4 | Docker | Không dùng. Dùng venv | — |
 | 5 | Cấu trúc repo | Code đặt ở thư mục gốc của repo, không tạo thêm thư mục `trading-bot/` | Mục 3 |
-| 6 | Chỉ báo | Fractal 2+2. Cấu trúc dựa trên 2 swing high và 2 swing low gần nhất. Gom vùng trong 0.5×ATR. Chỉ tính trên nến đã đóng. RSI và ATR làm mượt kiểu Wilder. `min_bars` mặc định 250 | Làm rõ mục 4 |
+| 6 | Chỉ báo | Fractal 2+2. Cấu trúc dựa trên 2 swing high và 2 swing low gần nhất. Gom vùng trong 0.5×ATR. Chỉ tính trên nến đã đóng. RSI và ATR làm mượt kiểu Wilder. Lấy 600 nến để EMA200 đủ "ấm". `min_bars` mặc định 250 | Làm rõ mục 4 |
 
 Rủi ro đã được nêu và chủ dự án chấp nhận: tài liệu Claude Code ghi rằng đăng nhập bằng gói thuê bao dành cho "ordinary use of Claude Code", và khuyến nghị dùng API key cho "products or services". Một bot cá nhân chạy tự động không nằm rõ trong trường hợp nào. Nguồn: https://code.claude.com/docs/en/legal-and-compliance.md
