@@ -1,7 +1,7 @@
 ---
 phase: 4
 title: "Chiến lược bằng code và backtest (không gọi Claude)"
-status: pending
+status: in-progress
 priority: P1
 effort: "3d"
 dependencies: [3]
@@ -86,3 +86,20 @@ Tất cả tham số đặt trong `settings.yaml`, mục `strategy`. Giới hạ
 - Luật lọc khối lượng có thể vô ích hoặc có hại. Đã có cờ bật/tắt để so sánh trong backtest.
 - Tối ưu tham số quá khớp với dữ liệu quá khứ (overfitting). Chỉ chỉnh tham số trên dữ liệu trước 2025, dùng phần từ 2025 trở đi để kiểm tra lại. Không dò tham số tự động.
 - Sàn có thể không cho lấy đủ lịch sử H4. Nếu thiếu thì backtest trên khoảng thời gian ngắn hơn và ghi rõ trong báo cáo.
+
+## Trạng thái (2026-12-13)
+
+Đã viết xong code và test. `pytest`: 143 passed. Đã xuất lịch sử dài vào `data/history`: XAUUSD có 16,580 nến H4, BTCUSD có 19,505 nến H4. Kết quả backtest: [backtest-261213-0127-phase-4-baseline.md](../reports/backtest-261213-0127-phase-4-baseline.md). **Đang chờ người dùng quyết định** về luật vùng cản, bộ lọc khối lượng và BTCUSD.
+
+Những điểm khác so với plan:
+- **Bỏ luật "giá đóng D1 không thấp hơn EMA50 − 0.5×ATR D1".** Hướng `up` đã đòi giá đóng nằm trên EMA50, nên luật này không bao giờ có tác dụng. Config giờ bắt buộc `strategy.pullback_ema_slow` bằng `indicators.ema_slope_period`.
+- **Backtest không dùng `MockMT5Client` "tua thời gian".** Thay vào đó, ở mỗi mốc, backtest cắt lịch sử bằng đúng hàm `closed_bars` mà bot chạy thật dùng. Có test kiểm tra cửa sổ dữ liệu này giống hệt bản xuất tại thời điểm đó.
+- **Stop dời chỉ áp cho phần còn lại sau TP1.** Khi khớp TP1, SL được dời về giá vào, trừ khi SL đang tốt hơn giá vào.
+- **Setup không bị bỏ khi `plan_entry` từ chối.** Một lần kích hoạt sau đó vẫn có thể vào lệnh, miễn là setup còn hạn.
+- **Setup bị hủy ngay khi hướng D1 không còn khớp với phía của setup** (lý do ghi là `trend_changed`).
+- **Một số chỗ chặt hơn:**
+  - Nếu giá vào đã vượt qua SL cấu trúc thì bỏ lệnh (lý do `entry_beyond_stop`).
+  - Vùng hỗ trợ dùng làm vùng nhịp hồi phải nằm hẳn dưới giá đóng.
+  - Swing H4 dùng để kích hoạt phải hình thành từ nến D1 đầu tiên sau nến swing.
+- **Báo cáo backtest:** các nhóm (trước/sau mốc chia, theo size) dùng rủi ro cố định, không lãi kép. Lãi kép chỉ in cho toàn bộ giai đoạn.
+- **Nến D1 Chủ Nhật của vàng** đóng lúc 00:00 thứ Hai nhưng không làm backtest đánh giá lại setup, vì cửa sổ D1 sau khi gộp không đổi.

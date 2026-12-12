@@ -26,9 +26,11 @@ def test_repository_settings_match_brief_thresholds(tmp_path):
     app = load_settings(env_file=tmp_path / "none.env").app
     assert set(app.symbols) == {"XAUUSD", "BTCUSD"}
     assert (app.risk.risk_per_trade_pct, app.risk.min_rr) == (1.0, 1.5)
-    assert (app.risk.sl_min_atr_h4, app.risk.sl_max_atr_h4) == (0.5, 3.0)
+    # SL bounds moved from [0.5, 3] x ATR H4 to [1, 3] x ATR D1 by the owner on 2026-12-13.
+    assert (app.risk.sl_min_atr_d1, app.risk.sl_max_atr_d1) == (1.0, 3.0)
     assert (app.risk.daily_loss_limit_pct, app.risk.weekly_loss_limit_pct) == (3.0, 6.0)
-    assert app.rules.min_abs_total_score == 3
+    assert app.rules.min_zone_distance_atr_d1 == 1.0
+    assert (app.strategy.tp1_r, app.strategy.tp1_close_fraction, app.strategy.trail_atr_d1) == (2.0, 0.5, 3.0)
 
 
 def test_env_values_are_parsed(tmp_path):
@@ -106,3 +108,8 @@ def test_repository_settings_load_volume_and_wyckoff(tmp_path):
 def test_min_bars_must_cover_h4_same_time_of_day_volume(tmp_path):
     with pytest.raises(ConfigError, match="indicators need"):
         load_yaml(tmp_path, "risk: {max_lot: 1}\nvolume: {rel_volume_period: 50}\n")
+
+
+def test_pullback_band_must_use_the_trend_ema(tmp_path):
+    with pytest.raises(ConfigError, match="pullback_ema_slow"):
+        load_yaml(tmp_path, "risk: {max_lot: 1}\nstrategy: {pullback_ema_slow: 100}\n")

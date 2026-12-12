@@ -133,16 +133,39 @@ class WyckoffConfig(_Strict):
 
 
 class RulesConfig(_Strict):
-    min_abs_total_score: int = Field(default=3, ge=0, le=6)
     min_zone_distance_atr_d1: float = Field(default=1.0, ge=0)
     full_size_multiplier: float = Field(default=1.0, gt=0, le=1)
     partial_size_multiplier: float = Field(default=0.5, gt=0, le=1)
 
 
+class StrategyConfig(_Strict):
+    """Long-term pullback strategy. See config/settings.yaml for what each value means."""
+
+    pullback_ema_fast: int = Field(default=20, ge=2)
+    pullback_ema_slow: int = Field(default=50, ge=2)
+    pullback_buffer_atr: float = Field(default=0.25, ge=0)
+    pullback_lookback_d1: int = Field(default=3, ge=1)
+    support_zone_max_distance_atr: float = Field(default=0.5, ge=0)
+    volume_filter: bool = True
+    pullback_max_rel_volume: float = Field(default=1.0, gt=0)
+    pullback_wide_range_atr: float = Field(default=1.2, gt=0)
+    setup_expiry_d1_bars: int = Field(default=5, ge=1)
+    sl_buffer_atr: float = Field(default=0.25, ge=0)
+    tp1_r: float = Field(default=2.0, gt=0)
+    tp1_close_fraction: float = Field(default=0.5, gt=0, lt=1)
+    trail_atr_d1: float = Field(default=3.0, gt=0)
+
+    @model_validator(mode="after")
+    def _fast_below_slow(self) -> StrategyConfig:
+        if self.pullback_ema_fast >= self.pullback_ema_slow:
+            raise ValueError("pullback_ema_fast must be below pullback_ema_slow")
+        return self
+
+
 class RiskConfig(_Strict):
     risk_per_trade_pct: float = Field(default=1.0, gt=0, le=5)
-    sl_min_atr_h4: float = Field(default=0.5, gt=0)
-    sl_max_atr_h4: float = Field(default=3.0, gt=0)
+    sl_min_atr_d1: float = Field(default=1.0, gt=0)
+    sl_max_atr_d1: float = Field(default=3.0, gt=0)
     min_rr: float = Field(default=1.5, gt=0)
     max_positions_per_symbol: int = Field(default=1, ge=1)
     max_lot: float = Field(gt=0)
@@ -157,8 +180,8 @@ class RiskConfig(_Strict):
 
     @model_validator(mode="after")
     def _sl_range(self) -> RiskConfig:
-        if self.sl_min_atr_h4 >= self.sl_max_atr_h4:
-            raise ValueError("sl_min_atr_h4 must be below sl_max_atr_h4")
+        if self.sl_min_atr_d1 >= self.sl_max_atr_d1:
+            raise ValueError("sl_min_atr_d1 must be below sl_max_atr_d1")
         return self
 
 
@@ -173,7 +196,16 @@ class AppSettings(_Strict):
     sessions_utc: dict[str, tuple[int, int]]
     macro_context: str = ""
     rules: RulesConfig = RulesConfig()
+    strategy: StrategyConfig = StrategyConfig()
     risk: RiskConfig
+
+    @model_validator(mode="after")
+    def _pullback_band_uses_the_trend_ema(self) -> AppSettings:
+        # The trend direction already requires the close beyond this EMA, which is what keeps a
+        # pullback from closing past the slow edge of the band.
+        if self.strategy.pullback_ema_slow != self.indicators.ema_slope_period:
+            raise ValueError("strategy.pullback_ema_slow must equal indicators.ema_slope_period")
+        return self
 
     @model_validator(mode="after")
     def _enough_bars_for_indicators(self) -> AppSettings:
@@ -188,6 +220,7 @@ class AppSettings(_Strict):
             # H4 compares each bar with the same time of day: about six bars per day.
             self.volume.rel_volume_period * H4_BARS_PER_DAY + 1,
             self.wyckoff.range_min_bars + self.wyckoff.recent_bars,
+            self.strategy.pullback_ema_slow,
         )
         if self.data.min_bars < needed:
             raise ValueError(f"data.min_bars ({self.data.min_bars}) is below the {needed} bars the indicators need")

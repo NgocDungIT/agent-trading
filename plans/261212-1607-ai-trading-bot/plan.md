@@ -37,7 +37,7 @@ Vì code là bên quyết định vào và thoát lệnh, toàn bộ chiến lư
 | 1 | [Cài đặt Mac công ty và kiểm chứng MT5](./phase-01-mac-setup-and-mt5-spike.md) | — | 3h | In progress |
 | 2 | [Nền tảng: config, MT5Client, data, chỉ báo, snapshot](./phase-02-foundation.md) | Giai đoạn 1 | 2d | Completed |
 | 3 | [Chỉ báo dài hạn: hướng, khối lượng, VSA, anchored VWAP, vùng Wyckoff](./phase-03-long-term-volume-indicators.md) | Mới | 1.5d | Completed |
-| 4 | [Chiến lược bằng code và backtest](./phase-04-code-strategy-and-backtest.md) | Thay Giai đoạn 5 | 3d | Pending |
+| 4 | [Chiến lược bằng code và backtest](./phase-04-code-strategy-and-backtest.md) | Thay Giai đoạn 5 | 3d | In progress (code xong, chờ quyết định sau backtest) |
 | 5 | [Claude làm bộ lọc, SIGNAL_ONLY, Telegram, journal](./phase-05-claude-filter-signal-only.md) | Giai đoạn 2 | 2d | Pending |
 | 6 | [Risk, executor, quản lý lệnh, SEMI_AUTO, kill switch](./phase-06-risk-executor-position-management.md) | Giai đoạn 3 | 3d | Pending |
 | 7 | [AUTO, scheduler, heartbeat, report, deploy](./phase-07-auto-scheduler-deploy.md) | Giai đoạn 4 | 2d | Pending |
@@ -76,6 +76,6 @@ Dừng sau mỗi phase để người dùng review. Cuối mỗi phase phải ch
 
 1. Mac công ty là Apple Silicon hay Intel? Công ty có cho cài Parallels và MT5, và cho chạy bot cá nhân 24/7 trên máy đó không? Phase 1 sẽ trả lời.
 2. Chạy MT5 bằng máy ảo Windows (đề xuất) hay MetaApi? Phase 1 sẽ trả lời.
-3. Exness cho lấy bao nhiêu năm lịch sử H4? Phase 4 sẽ kiểm tra. (`real_volume` đã kiểm tra: luôn bằng 0.)
+3. Sau backtest phase 4 (xem [báo cáo](../reports/backtest-261213-0127-phase-4-baseline.md)): giữ hay đổi luật vùng cản, có tắt bộ lọc khối lượng không, có tiếp tục với BTCUSD không, có giữ size 50% khi W1 neutral không?
 4. Các câu cần chốt trước phase 6 (xem phase 6): cách chốt 50% ở TP1, lỗ ngày/tuần tính theo equity hay balance, news blackout cho BTC, loại lệnh.
 5. Tài khoản Exness có tính swap cho XAUUSD và BTCUSD không, và mức bao nhiêu?

@@ -62,19 +62,35 @@ sessions_utc:
 # Free text passed to Claude (e.g. this week's Fed calendar).
 macro_context: ""
 
-# Multi-timeframe agreement rules (used from phase 3).
+# Multi-timeframe agreement. Directions come from code (close vs EMA50, slope, structure).
 rules:
-  min_abs_total_score: 3
-  min_zone_distance_atr_d1: 1.0
-  full_size_multiplier: 1.0     # W1 and D1 agree, H4 setup agrees
-  partial_size_multiplier: 0.5  # D1 has direction, W1 neutral
+  min_zone_distance_atr_d1: 1.0 # opposing W1/D1 zone closer than this to the entry blocks the trade
+  full_size_multiplier: 1.0     # W1 and D1 point the same way
+  partial_size_multiplier: 0.5  # D1 has a direction, W1 neutral
 
-# Risk manager (used from phase 4). Values from the project brief; do not loosen.
+# Long-term pullback strategy: D1 pullback in a W1/D1 trend, H4 trigger, partial at TP1, trailing stop.
+# Starting values; tune only on data before 2025 and check on 2025 onwards.
+strategy:
+  pullback_ema_fast: 20
+  pullback_ema_slow: 50
+  pullback_buffer_atr: 0.25         # widen the EMA20-EMA50 band by this x ATR D1 on each side
+  pullback_lookback_d1: 3           # one of the last 3 D1 bars must reach the band
+  support_zone_max_distance_atr: 0.5  # a D1 zone this close to price also counts as the band
+  volume_filter: true
+  pullback_max_rel_volume: 1.0      # mean relative volume of the pullback bars must stay below this
+  pullback_wide_range_atr: 1.2      # a wide counter-trend bar on climax volume inside the pullback blocks
+  setup_expiry_d1_bars: 5
+  sl_buffer_atr: 0.25               # SL sits this x ATR D1 beyond the pullback extreme
+  tp1_r: 2.0
+  tp1_close_fraction: 0.5
+  trail_atr_d1: 3.0                 # chandelier: extreme since entry -/+ 3 x ATR D1, never loosened
+
+# Risk manager. Values from the project brief except the SL bounds (ATR D1 since 2026-12-13); do not loosen.
 risk:
   risk_per_trade_pct: 1.0
-  sl_min_atr_h4: 0.5
-  sl_max_atr_h4: 3.0
-  min_rr: 1.5
+  sl_min_atr_d1: 1.0
+  sl_max_atr_d1: 3.0
+  min_rr: 1.5                   # distance to the nearest opposing W1/D1 zone / SL distance
   max_positions_per_symbol: 1
   max_lot: 1.0                  # PLACEHOLDER: absolute lot cap, confirm before phase 4
   daily_loss_limit_pct: 3.0

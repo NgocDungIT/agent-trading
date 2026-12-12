@@ -1,6 +1,7 @@
 """Export real MT5 data for MockMT5Client. Run on Windows with a logged-in MT5 *demo* terminal:
 
     python -m scripts.export_sample_data [--out data/sample] [--extra-bars 100]
+    python -m scripts.export_sample_data --out data/history --bars 20000   # long history for the backtest
 
 Writes <BROKER_SYMBOL>_<TF>.csv (raw rates, forming bar included) and symbols.json
 (symbol specs, the current tick and a demo account stub without the login number).
@@ -26,6 +27,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=PROJECT_ROOT / "data" / "sample")
     parser.add_argument("--extra-bars", type=int, default=100, help="bars beyond settings.data.bars")
+    parser.add_argument("--bars", type=int, help="exact bars per timeframe; overrides --extra-bars")
     args = parser.parse_args(argv)
 
     settings = load_settings()
@@ -44,7 +46,8 @@ def main(argv: list[str] | None = None) -> int:
             # Tick first, so no bar can close between the two reads and look closed in the mock.
             tick = client.tick(spec.name)
             for tf in TIMEFRAMES:
-                rates = client.get_rates(spec.name, tf, settings.app.data.bars + args.extra_bars)
+                count = args.bars or settings.app.data.bars + args.extra_bars
+                rates = client.get_rates(spec.name, tf, count)
                 rates.to_csv(args.out / f"{spec.name}_{tf.value}.csv", index=False)
                 log.info("%s %s: %d bars", spec.name, tf.value, len(rates))
             entries.append({"spec": spec.model_dump(), "tick": tick.model_dump()})

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from src.mt5_client import MT5Client, MT5Error, Timeframe
@@ -38,30 +39,20 @@ def merge_sunday_into_monday(done: pd.DataFrame) -> pd.DataFrame:
     time and open price, the wider high/low, Monday's close and spread, and the summed volume. A
     Sunday bar whose Monday is not closed yet is dropped, so it joins the Monday bar once that closes.
     """
-    weekday = pd.to_datetime(done["time"], unit="s").dt.day_of_week.to_numpy()
-    rows = done.reset_index(drop=True)
-    keep: list[pd.Series] = []
-    i = 0
-    while i < len(rows):
-        bar = rows.iloc[i]
-        if weekday[i] != 6:
-            keep.append(bar)
-            i += 1
-            continue
-        if i + 1 < len(rows) and rows.at[i + 1, "time"] - bar["time"] == Timeframe.D1.seconds:
-            monday = rows.iloc[i + 1].copy()
-            monday["time"] = bar["time"]
-            monday["open"] = bar["open"]
-            monday["high"] = max(bar["high"], monday["high"])
-            monday["low"] = min(bar["low"], monday["low"])
-            for column in ("tick_volume", "real_volume"):
-                if column in rows:
-                    monday[column] = bar[column] + monday[column]
-            keep.append(monday)
-            i += 2
-        else:
-            i += 1  # no closed Monday right after it: drop the stub
-    return pd.DataFrame(keep, columns=done.columns).astype(done.dtypes.to_dict())
+    rows = done.reset_index(drop=True).copy()
+    times = rows["time"].to_numpy()
+    sunday = pd.to_datetime(times, unit="s").day_of_week == 6
+    next_is_monday = np.append(np.diff(times) == Timeframe.D1.seconds, False)
+    stub = np.flatnonzero(sunday & next_is_monday)
+    monday = stub + 1
+    for column, combine in (("high", np.maximum), ("low", np.minimum)):
+        rows.loc[monday, column] = combine(rows.loc[stub, column].to_numpy(), rows.loc[monday, column].to_numpy())
+    for column in ("time", "open"):
+        rows.loc[monday, column] = rows.loc[stub, column].to_numpy()
+    for column in ("tick_volume", "real_volume"):
+        if column in rows:
+            rows.loc[monday, column] = rows.loc[stub, column].to_numpy() + rows.loc[monday, column].to_numpy()
+    return rows[~sunday].reset_index(drop=True)
 
 
 def closed_bars(
