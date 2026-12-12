@@ -36,10 +36,11 @@ class Timeframe(str, Enum):
     W1 = "W1"
     D1 = "D1"
     H4 = "H4"
+    H1 = "H1"
 
     @property
     def seconds(self) -> int:
-        return {"W1": 7 * 86_400, "D1": 86_400, "H4": 4 * 3_600}[self.value]
+        return {"W1": 7 * 86_400, "D1": 86_400, "H4": 4 * 3_600, "H1": 3_600}[self.value]
 
 
 class AccountTradeMode(IntEnum):

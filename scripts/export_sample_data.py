@@ -2,6 +2,9 @@
 
     python -m scripts.export_sample_data [--out data/sample] [--extra-bars 100]
     python -m scripts.export_sample_data --out data/history --bars 20000   # long history for the backtest
+    python -m scripts.export_sample_data --out data/history --bars 99999 --timeframes D1 H4 H1  # H1 ladder
+
+MT5 refuses a count above the terminal's "Max bars in chart" (100000 by default).
 
 Writes <BROKER_SYMBOL>_<TF>.csv (raw rates, forming bar included) and symbols.json
 (symbol specs, the current tick and a demo account stub without the login number).
@@ -17,7 +20,7 @@ from pathlib import Path
 
 from src.config import PROJECT_ROOT, load_settings
 from src.logging_setup import setup_logging
-from src.mt5_client import AccountTradeMode, RealMT5Client
+from src.mt5_client import AccountTradeMode, RealMT5Client, Timeframe
 from src.snapshot import TIMEFRAMES
 
 log = logging.getLogger("export_sample_data")
@@ -28,6 +31,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=PROJECT_ROOT / "data" / "sample")
     parser.add_argument("--extra-bars", type=int, default=100, help="bars beyond settings.data.bars")
     parser.add_argument("--bars", type=int, help="exact bars per timeframe; overrides --extra-bars")
+    parser.add_argument(
+        "--timeframes", nargs="+", type=Timeframe, default=list(TIMEFRAMES), help="default: the snapshot timeframes"
+    )
     args = parser.parse_args(argv)
 
     settings = load_settings()
@@ -45,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
             spec = client.resolve_symbol(base, sym_cfg.broker_symbol)
             # Tick first, so no bar can close between the two reads and look closed in the mock.
             tick = client.tick(spec.name)
-            for tf in TIMEFRAMES:
+            for tf in args.timeframes:
                 count = args.bars or settings.app.data.bars + args.extra_bars
                 rates = client.get_rates(spec.name, tf, count)
                 rates.to_csv(args.out / f"{spec.name}_{tf.value}.csv", index=False)
