@@ -149,5 +149,10 @@ Gom tất cả thành object MarketSnapshot (pydantic) rồi serialize sang JSON
 | 4 | Docker | Không dùng. Dùng venv | — |
 | 5 | Cấu trúc repo | Code đặt ở thư mục gốc của repo, không tạo thêm thư mục `trading-bot/` | Mục 3 |
 | 6 | Chỉ báo | Fractal 2+2. Cấu trúc dựa trên 2 swing high và 2 swing low gần nhất. Gom vùng trong 0.5×ATR. Chỉ tính trên nến đã đóng. RSI và ATR làm mượt kiểu Wilder. Lấy 600 nến để EMA200 đủ "ấm". `min_bars` mặc định 250 | Làm rõ mục 4 |
+| 7 | Kiểu đánh (2026-12-13) | Đánh dài hạn, giữ 1–6 tuần (phương án C): vào lệnh theo nhịp hồi D1 khi W1/D1 đồng thuận, kích hoạt trên H4, đóng 50% ở 2R, phần còn lại để stop dời theo chandelier 3×ATR D1. Stop chỉ được dời theo hướng an toàn hơn | Mục 5, 6 và 9 |
+| 8 | Vai trò Claude (2026-12-13) | Code quyết định hướng, entry, SL, TP1 và stop dời. Claude chỉ `APPROVE`/`REJECT` setup và diễn giải bối cảnh Wyckoff. Thất bại thì tính là `REJECT`. Nhận xét lệnh mở của Claude chỉ để tham khảo, bot không tự thực hiện. Luật đồng thuận dùng hướng do code tính thay cho điểm số của Claude | Mục 5 (schema output) và mục 6 |
+| 9 | Giới hạn SL (2026-12-13) | Khoảng cách SL trong [1, 3]×ATR D1, thay cho [0.5, 3]×ATR H4. Rủi ro mỗi lệnh vẫn là 1% equity. R:R ≥ 1.5 tính tới vùng cản ngược hướng gần nhất | Mục 7 |
+| 10 | Khối lượng và Wyckoff (2026-12-13) | Chỉ dùng `tick_volume` của MT5, so sánh tương đối. Khối lượng là bộ lọc cho nhịp hồi. Code tính cờ VSA, anchored VWAP và dữ kiện vùng đi ngang. Claude gán nhãn pha Wyckoff. Chưa có luật vào lệnh theo Spring/LPS | Mục 4 |
+| 11 | Backtest (2026-12-13) | Backtest chiến lược bằng code (không gọi Claude) là bắt buộc và làm trước phần Claude và phần đặt lệnh | Mục 12 (Giai đoạn 5) |
 
 Rủi ro đã được nêu và chủ dự án chấp nhận: tài liệu Claude Code ghi rằng đăng nhập bằng gói thuê bao dành cho "ordinary use of Claude Code", và khuyến nghị dùng API key cho "products or services". Một bot cá nhân chạy tự động không nằm rõ trong trường hợp nào. Nguồn: https://code.claude.com/docs/en/legal-and-compliance.md

@@ -15,7 +15,7 @@ Chạy `python -m src.main snapshot --symbol XAUUSD` là in ra một `MarketSnap
 
 ## Ngoài phạm vi
 
-Analyzer/Claude, rules, risk, executor, Telegram, journal, scheduler. Interface MT5 chưa có hàm đặt lệnh, phần đó để phase 4.
+Analyzer/Claude, rules, risk, executor, Telegram, journal, scheduler. Interface MT5 chưa có hàm đặt lệnh, phần đó để phase 6 (đánh số lại ngày 2026-12-13).
 
 ## Quyết định đã chốt cho phase này
 
