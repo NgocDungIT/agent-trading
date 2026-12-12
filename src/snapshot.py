@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import datetime
 
 import pandas as pd
@@ -11,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 from src import indicators as ind
 from src.config import IndicatorConfig, Settings, VolumeConfig, WyckoffConfig
 from src.data import get_closed_bars, server_to_utc
-from src.mt5_client import MT5Client, Timeframe
+from src.mt5_client import MT5Client, SymbolSpec, Tick, Timeframe
 
 log = logging.getLogger(__name__)
 
@@ -326,23 +327,63 @@ def server_now(client: MT5Client, settings: Settings) -> int:
     )
 
 
-def build_snapshot(
-    client: MT5Client, settings: Settings, base_symbol: str, now_server: int | None = None
-) -> MarketSnapshot:
-    """Fetch closed W1/D1/H4 bars for one symbol and compute every number Claude will see."""
+@dataclass(frozen=True)
+class MarketFrames:
+    """Everything fetched from the broker for one symbol at one moment."""
+
+    spec: SymbolSpec
+    tick: Tick
+    now_server: int
+    frames: dict[Timeframe, pd.DataFrame]  # closed bars, UTC-indexed
+
+    @property
+    def w1(self) -> pd.DataFrame:
+        return self.frames[Timeframe.W1]
+
+    @property
+    def d1(self) -> pd.DataFrame:
+        return self.frames[Timeframe.D1]
+
+    @property
+    def h4(self) -> pd.DataFrame:
+        return self.frames[Timeframe.H4]
+
+
+def fetch_frames(client: MT5Client, settings: Settings, base_symbol: str, now_server: int | None = None) -> MarketFrames:
+    """Resolve the broker symbol, read its tick and the closed W1/D1/H4 bars as of `now_server`."""
     app = settings.app
     sym_cfg = app.symbols[base_symbol]
-    offset = app.data.server_utc_offset_hours
-
     spec = client.resolve_symbol(base_symbol, sym_cfg.broker_symbol)
     tick = client.tick(spec.name)
     now = max(now_server if now_server is not None else server_now(client, settings), tick.time_server)
     frames = {
         tf: get_closed_bars(
-            client, spec.name, tf, now, app.data.bars, app.data.min_bars, offset, sym_cfg.merge_sunday_d1
+            client,
+            spec.name,
+            tf,
+            now,
+            app.data.bars,
+            app.data.min_bars,
+            app.data.server_utc_offset_hours,
+            sym_cfg.merge_sunday_d1,
         )
         for tf in TIMEFRAMES
     }
+    return MarketFrames(spec, tick, now, frames)
+
+
+def build_snapshot(
+    client: MT5Client, settings: Settings, base_symbol: str, now_server: int | None = None
+) -> MarketSnapshot:
+    """Fetch closed W1/D1/H4 bars for one symbol and compute every number Claude will see."""
+    return snapshot_from_frames(fetch_frames(client, settings, base_symbol, now_server), settings, base_symbol)
+
+
+def snapshot_from_frames(market: MarketFrames, settings: Settings, base_symbol: str) -> MarketSnapshot:
+    """Every number Claude will see, computed from already fetched bars and tick."""
+    app = settings.app
+    offset = app.data.server_utc_offset_hours
+    spec, tick, now, frames = market.spec, market.tick, market.now_server, market.frames
 
     mid = (tick.bid + tick.ask) / 2
     d1 = frames[Timeframe.D1]

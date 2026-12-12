@@ -23,3 +23,5 @@ STOP
 Thumbs.db
 .idea/
 .vscode/
+# Bot-owned Claude Code config directory (holds credentials when CLAUDE_CODE_OAUTH_TOKEN is set)
+var/

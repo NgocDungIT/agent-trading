@@ -45,6 +45,8 @@ class History:
 class BacktestResult:
     symbol: str
     trades: list[TradeResult] = field(default_factory=list)
+    # (entry bar open time, setup, plan) per trade, in the same order as `trades`
+    entries: list[tuple[pd.Timestamp, st.Setup, st.EntryPlan]] = field(default_factory=list)
     reasons: Counter[str] = field(default_factory=Counter)
     first_bar: pd.Timestamp | None = None
     last_bar: pd.Timestamp | None = None
@@ -130,6 +132,7 @@ def run_backtest(
             result.reasons[reason] += 1
             if plan is not None:
                 position = st.open_position(plan, time)
+                result.entries.append((time, pending, plan))
                 risk_money = equity * app.risk.risk_per_trade_pct / 100 * plan.size
             else:
                 setup = pending  # a later trigger may still fill within the setup's lifetime
@@ -137,11 +140,9 @@ def run_backtest(
 
         # 2. The open position lives through this bar (shorts exit at ask).
         if position is not None and context is not None:
-            shift = ask_shift if position.side == "short" else 0.0
-            position = st.manage_position(
-                position, time, opens[i] + shift, highs[i] + shift, lows[i] + shift,
-                context.atr_d1, cfg.tp1_close_fraction, cfg.trail_atr_d1,
-            )  # fmt: skip
+            position = st.manage_position_on_bar(
+                position, time, opens[i], highs[i], lows[i], ask_shift, context.atr_d1, cfg
+            )
             if position.closed:
                 book(position)
                 position = None

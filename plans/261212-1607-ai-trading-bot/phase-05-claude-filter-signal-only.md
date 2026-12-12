@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "Claude làm bộ lọc, SIGNAL_ONLY, Telegram, journal"
-status: pending
+status: completed
 priority: P1
 effort: "2d"
 dependencies: [4]
@@ -100,3 +100,17 @@ Phase 6 thêm bảng `orders` và `closed_trades`.
 - `pytest -m claude` chạy được trên Mac.
 - `python -m src.main run-once` với Mock gửi được tin Telegram và có bản ghi trong journal.
 - `python -m scripts.claude_sample --n 30` chạy xong và in bảng so sánh hai nhóm `APPROVE`/`REJECT`.
+
+## Trạng thái (2026-12-13)
+
+Đã viết xong code và test. `pytest`: 178 passed; hai test `mt5` và `claude` bị bỏ qua theo mặc định. `pytest -m claude` qua khi chạy với CLI thật. `python -m src.main run-once` và `review-positions` chạy được trên dữ liệu thật trong `data/sample`; lúc chạy chưa có setup nào. `scripts.claude_sample --n 30` đã chạy xong, kết quả ở [claude-sample-261213-0303-filter-vs-backtest.md](../reports/claude-sample-261213-0303-filter-vs-backtest.md): **Claude từ chối 23/30 setup, và nhóm bị từ chối có kết quả tốt hơn nhóm được duyệt.** Người dùng chốt ngày 2026-12-13: vẫn giữ Claude làm bộ lọc, chạy demo SIGNAL_ONLY rồi đánh giá và cập nhật sau. Cách đánh giá ghi ở câu hỏi mở số 6 trong `plan.md`.
+
+Chưa kiểm tra được: gửi Telegram thật, vì chưa có `TELEGRAM_TOKEN` và `CHAT_ID`.
+
+Những điểm khác so với plan:
+- **Lệnh giấy:** ở SIGNAL_ONLY, tín hiệu được Claude duyệt trở thành lệnh giấy. Lệnh giấy được quản lý bằng đúng `manage_position_on_bar` của backtest, mỗi nến dùng ATR D1 đã biết tại lúc nến mở. `review-positions` nhận xét các lệnh giấy này, sau khi đã cập nhật chúng theo các nến mới.
+- **Telegram chỉ gửi tin, dùng `urllib`** của thư viện chuẩn. `python-telegram-bot` để sang phase 6, khi cần nút bấm và lệnh.
+- **Journal có thêm hai bảng:** `strategy_state` (setup đang hoạt động, nến D1 và H4 đã xét) và `paper_positions`. Chạy lại cùng một nến không tạo thêm việc gì mới. Mọi bước ghi sau khi Claude trả lời nằm trong một giao dịch, và tin nhắn chỉ được gửi sau khi giao dịch đó đã ghi xong.
+- **Có thêm `prompts/review_system.md`** cho phần nhận xét lệnh đang mở.
+- **Tín hiệu đến muộn quá `claude.max_trigger_delay_minutes` (60 phút) sau khi nến kích hoạt đóng thì bị bỏ.** Sau thời gian bot ngừng chạy, các nến bị lỡ không được xét lại. Hai lần chạy không được trùng nhau; scheduler ở phase 7 sẽ chạy tuần tự.
+- **Subprocess của CLI không nhận bất kỳ biến môi trường `ANTHROPIC_*` hay `CLAUDE*` nào** từ tiến trình cha. Đã thử trực tiếp: quy tắc cá nhân trong `~/.claude` không lọt vào context. Khối thông tin môi trường mà Claude Code tự chèn vẫn còn (có email tài khoản), như đã ghi ở phase 1.

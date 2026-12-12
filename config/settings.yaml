@@ -84,6 +84,13 @@ strategy:
   tp1_close_fraction: 0.5
   trail_atr_d1: 3.0                 # chandelier: extreme since entry -/+ 3 x ATR D1, never loosened
 
+# Claude (`claude -p`) as the second filter. An answer still invalid after the retries counts as REJECT.
+claude:
+  timeout_seconds: 180
+  max_retries: 2
+  retry_pause_seconds: 10
+  max_trigger_delay_minutes: 60   # skip a trigger if the run comes later than this after the H4 close
+
 # Risk manager. Values from the project brief except the SL bounds (ATR D1 since 2026-12-13); do not loosen.
 risk:
   risk_per_trade_pct: 1.0

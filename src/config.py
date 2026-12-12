@@ -56,9 +56,10 @@ class EnvSettings(_Strict):
     claude_cli_path: str = "claude"
     telegram_token: SecretStr | None = None
     chat_id: str | None = None
+    journal_path: Path = PROJECT_ROOT / "data" / "journal.db"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
-    @field_validator("mock_data_dir")
+    @field_validator("mock_data_dir", "journal_path")
     @classmethod
     def _absolute(cls, value: Path) -> Path:
         return value if value.is_absolute() else PROJECT_ROOT / value
@@ -184,6 +185,14 @@ class RiskConfig(_Strict):
         return self
 
 
+class ClaudeConfig(_Strict):
+    timeout_seconds: int = Field(default=180, ge=10)
+    max_retries: int = Field(default=2, ge=0, le=5)  # extra attempts after an invalid answer
+    retry_pause_seconds: float = Field(default=10.0, ge=0)
+    # A trigger older than this (bar close to run time) is skipped: the quote no longer matches it.
+    max_trigger_delay_minutes: int = Field(default=60, ge=1)
+
+
 class AppSettings(_Strict):
     """Values from `config/settings.yaml`."""
 
@@ -196,6 +205,7 @@ class AppSettings(_Strict):
     macro_context: str = ""
     rules: RulesConfig = RulesConfig()
     strategy: StrategyConfig = StrategyConfig()
+    claude: ClaudeConfig = ClaudeConfig()
     risk: RiskConfig
 
     @model_validator(mode="after")

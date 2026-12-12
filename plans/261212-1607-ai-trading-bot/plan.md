@@ -38,7 +38,7 @@ Vì code là bên quyết định vào và thoát lệnh, toàn bộ chiến lư
 | 2 | [Nền tảng: config, MT5Client, data, chỉ báo, snapshot](./phase-02-foundation.md) | Giai đoạn 1 | 2d | Completed |
 | 3 | [Chỉ báo dài hạn: hướng, khối lượng, VSA, anchored VWAP, vùng Wyckoff](./phase-03-long-term-volume-indicators.md) | Mới | 1.5d | Completed |
 | 4 | [Chiến lược bằng code và backtest](./phase-04-code-strategy-and-backtest.md) | Thay Giai đoạn 5 | 3d | Completed |
-| 5 | [Claude làm bộ lọc, SIGNAL_ONLY, Telegram, journal](./phase-05-claude-filter-signal-only.md) | Giai đoạn 2 | 2d | Pending |
+| 5 | [Claude làm bộ lọc, SIGNAL_ONLY, Telegram, journal](./phase-05-claude-filter-signal-only.md) | Giai đoạn 2 | 2d | Completed |
 | 6 | [Risk, executor, quản lý lệnh, SEMI_AUTO, kill switch](./phase-06-risk-executor-position-management.md) | Giai đoạn 3 | 3d | Pending |
 | 7 | [AUTO, scheduler, heartbeat, report, deploy](./phase-07-auto-scheduler-deploy.md) | Giai đoạn 4 | 2d | Pending |
 
@@ -76,6 +76,7 @@ Dừng sau mỗi phase để người dùng review. Cuối mỗi phase phải ch
 
 1. Mac công ty là Apple Silicon hay Intel? Công ty có cho cài Parallels và MT5, và cho chạy bot cá nhân 24/7 trên máy đó không? Phase 1 sẽ trả lời.
 2. Chạy MT5 bằng máy ảo Windows (đề xuất) hay MetaApi? Phase 1 sẽ trả lời.
-3. Sau backtest phase 4 (xem [báo cáo](../reports/backtest-261213-0127-phase-4-baseline.md)), đã chốt: bỏ luật vùng cản và tắt bộ lọc khối lượng. Còn mở: có tiếp tục với BTCUSD không (profit factor 1.00), và có giữ size 50% khi W1 neutral không?
+3. Sau backtest phase 4 (xem [báo cáo](../reports/backtest-261213-0127-phase-4-baseline.md)), đã chốt: bỏ luật vùng cản và tắt bộ lọc khối lượng. Người dùng chốt thêm: vẫn giao dịch BTCUSD, và vẫn giữ size 50% khi W1 neutral.
 4. Các câu cần chốt trước phase 6 (xem phase 6): cách chốt 50% ở TP1, lỗ ngày/tuần tính theo equity hay balance, news blackout cho BTC, loại lệnh.
 5. Tài khoản Exness có tính swap cho XAUUSD và BTCUSD không, và mức bao nhiêu?
+6. Vai trò của Claude ([báo cáo mẫu thử](../reports/claude-sample-261213-0303-filter-vs-backtest.md)). Người dùng chốt ngày 2026-12-13: **giữ Claude làm bộ lọc**, chạy demo SIGNAL_ONLY rồi mới đánh giá lại. Cách đánh giá: sau giai đoạn demo, xuất lại lịch sử, chạy backtest và `scripts.claude_sample --since <ngày bắt đầu demo>`, rồi so nhóm APPROVE với nhóm REJECT. So thêm với các lệnh giấy trong journal.

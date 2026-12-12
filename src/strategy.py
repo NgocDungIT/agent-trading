@@ -20,7 +20,7 @@ from typing import Literal
 import pandas as pd
 
 from src import indicators as ind
-from src.config import AppSettings, IndicatorConfig
+from src.config import AppSettings, IndicatorConfig, StrategyConfig
 
 Side = Literal["long", "short"]
 
@@ -296,3 +296,21 @@ def manage_position(
         trail = extreme - s * trail_atr_d1 * atr_d1
         sl = trail if s * (trail - pos.sl) > 0 else pos.sl
     return replace(pos, extreme=extreme, sl=sl)
+
+
+def manage_position_on_bar(
+    pos: Position,
+    time: pd.Timestamp,
+    open_: float,
+    high: float,
+    low: float,
+    spread: float,
+    atr_d1: float,
+    cfg: StrategyConfig,
+) -> Position:
+    """`manage_position` on a broker bar (bid prices): a short exits at ask, so its prices shift by
+    the bar's spread."""
+    shift = spread if pos.side == "short" else 0.0
+    return manage_position(
+        pos, time, open_ + shift, high + shift, low + shift, atr_d1, cfg.tp1_close_fraction, cfg.trail_atr_d1
+    )
