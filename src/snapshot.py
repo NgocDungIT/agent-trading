@@ -9,7 +9,7 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict
 
 from src import indicators as ind
-from src.config import IndicatorConfig, Settings
+from src.config import IndicatorConfig, Settings, VolumeConfig, WyckoffConfig
 from src.data import get_closed_bars, server_to_utc
 from src.mt5_client import MT5Client, Timeframe
 
@@ -41,6 +41,11 @@ class KeyZone(_Frozen):
     distance_atr_d1: float  # from the current mid price; 0 when the price is inside the zone
 
 
+class BarShape(_Frozen):
+    range_atr: float  # (high - low) / ATR of the timeframe
+    close_location: float  # 0 = closed at the low, 1 = at the high
+
+
 class TimeframeSnapshot(_Frozen):
     last_closed_bar_utc: datetime
     close: float
@@ -51,8 +56,46 @@ class TimeframeSnapshot(_Frozen):
     atr_pct: float
     swings: list[SwingPoint]  # newest two highs and two lows
     structure: ind.Structure
+    direction: ind.Direction
+    rel_volume: float | None  # last bar's tick volume / mean of the previous 20 (H4: same time of day)
+    bar: BarShape  # last closed bar
     nearest_resistance: KeyZone | None
     nearest_support: KeyZone | None
+
+
+class VsaBar(_Frozen):
+    time_utc: datetime
+    rel_volume: float | None
+    range_atr: float
+    close_location: float
+    flags: list[str]
+
+
+class AnchoredVwap(_Frozen):
+    anchor_time_utc: datetime  # D1 bar holding the W1 swing extreme
+    anchor_price: float
+    value: float
+    price_above: bool
+    distance_atr_d1: float
+
+
+class RangeBreak(_Frozen):
+    time_utc: datetime
+    extreme: float  # the low of a spring candidate or the high of a UTAD candidate
+    close: float
+    rel_volume: float | None
+
+
+class TradingRangeSnapshot(_Frozen):
+    low: float
+    high: float
+    bars: int
+    start_utc: datetime
+    end_utc: datetime
+    width_atr_d1: float
+    volume_trend: float | None  # relative volume in the second half / first half of the range
+    spring_candidate: RangeBreak | None
+    utad_candidate: RangeBreak | None
 
 
 class MarketInfo(_Frozen):
@@ -72,6 +115,9 @@ class MarketSnapshot(_Frozen):
     symbol: str
     broker_symbol: str
     timeframes: dict[str, TimeframeSnapshot]
+    vsa_d1: list[VsaBar]  # newest D1 bars, oldest first
+    anchored_vwap: dict[str, AnchoredVwap]  # keys: from_w1_swing_high, from_w1_swing_low
+    trading_range_d1: TradingRangeSnapshot | None
     market: MarketInfo
     macro_context: str | None = None
 
@@ -85,9 +131,22 @@ def active_sessions(utc_time: pd.Timestamp, sessions_utc: dict[str, tuple[int, i
     return [name for name, (start, end) in sessions_utc.items() if start <= hour < end]
 
 
+def _round(value: float | None, digits: int = 2) -> float | None:
+    return None if value is None or pd.isna(value) else round(float(value), digits)
+
+
+def relative_volume_for(frame: pd.DataFrame, timeframe: Timeframe, period: int) -> pd.Series:
+    """Intraday bars are compared with the same time of day, daily and weekly bars with the bars before."""
+    if timeframe == Timeframe.H4:
+        return ind.relative_volume_by_slot(frame["tick_volume"], period)
+    return ind.relative_volume(frame["tick_volume"], period)
+
+
 def timeframe_snapshot(
     frame: pd.DataFrame,
+    timeframe: Timeframe,
     cfg: IndicatorConfig,
+    volume_cfg: VolumeConfig,
     digits: int,
     price: float,
     atr_d1: float,
@@ -99,7 +158,13 @@ def timeframe_snapshot(
     atr_series = ind.atr(frame, cfg.atr_period)
     last_atr = float(atr_series.iloc[-1])
 
+    slope_ema = ema_series[cfg.ema_slope_period]
+    slope = ind.slope_pct(slope_ema, cfg.ema_slope_lookback)
+    features = ind.bar_features(frame, atr_series).iloc[-1]
+    rel_volume = relative_volume_for(frame, timeframe, volume_cfg.rel_volume_period).iloc[-1]
+
     swings = ind.find_swings(frame, cfg.fractal_left, cfg.fractal_right)
+    structure = ind.classify_structure(swings)
     zones = ind.cluster_zones([s.price for s in swings], cfg.zone_tolerance_atr * last_atr)
     resistance, support = ind.nearest_zones(zones, price)
 
@@ -120,7 +185,7 @@ def timeframe_snapshot(
             p: EmaLevel(value=round(float(s.iloc[-1]), digits), price_above=last_close > float(s.iloc[-1]))
             for p, s in ema_series.items()
         },
-        ema_slope_pct=round(ind.slope_pct(ema_series[cfg.ema_slope_period], cfg.ema_slope_lookback), 3),
+        ema_slope_pct=round(slope, 3),
         rsi=round(float(ind.rsi(close, cfg.rsi_period).iloc[-1]), 2),
         atr=round(last_atr, digits),
         atr_pct=round(last_atr / last_close * 100, 3),
@@ -128,9 +193,124 @@ def timeframe_snapshot(
             SwingPoint(kind=s.kind, time_utc=s.time.to_pydatetime(), price=round(s.price, digits))
             for s in ind.latest_swings(swings)
         ],
-        structure=ind.classify_structure(swings),
+        structure=structure,
+        direction=ind.trend_direction(
+            last_close, float(slope_ema.iloc[-1]), slope, structure, cfg.direction_min_slope_pct
+        ),
+        rel_volume=_round(rel_volume),
+        bar=BarShape(
+            range_atr=round(float(features["range_atr"]), 2),
+            close_location=round(float(features["close_location"]), 2),
+        ),
         nearest_resistance=key_zone(resistance),
         nearest_support=key_zone(support),
+    )
+
+
+def vsa_snapshot(d1: pd.DataFrame, atr_period: int, cfg: VolumeConfig) -> list[VsaBar]:
+    """Bar shape, relative volume and VSA flags of the newest `vsa_recent_bars` D1 bars."""
+    features = ind.bar_features(d1, ind.atr(d1, atr_period))
+    rel_volume = ind.relative_volume(d1["tick_volume"], cfg.rel_volume_period)
+    flags = ind.vsa_flags(
+        d1,
+        features,
+        rel_volume,
+        narrow_range_atr=cfg.narrow_range_atr,
+        high_volume=cfg.high_volume,
+        climax_volume=cfg.climax_volume,
+        extreme_lookback=cfg.extreme_lookback,
+        upthrust_max_close_location=cfg.upthrust_max_close_location,
+        stopping_min_close_location=cfg.stopping_min_close_location,
+    )
+    return [
+        VsaBar(
+            time_utc=time.to_pydatetime(),
+            rel_volume=_round(rel_volume.loc[time]),
+            range_atr=round(float(features.at[time, "range_atr"]), 2),
+            close_location=round(float(features.at[time, "close_location"]), 2),
+            flags=[name for name in ind.VSA_FLAGS if bool(flags.at[time, name])],
+        )
+        for time in d1.index[-cfg.vsa_recent_bars :]
+    ]
+
+
+def anchored_vwap_snapshot(
+    w1: pd.DataFrame, d1: pd.DataFrame, cfg: IndicatorConfig, digits: int, price: float, atr_d1: float
+) -> dict[str, AnchoredVwap]:
+    """VWAP on D1 bars anchored at the newest confirmed W1 swing high and swing low.
+
+    The anchor is the D1 bar inside that week holding the week's extreme.
+    """
+    swings = ind.find_swings(w1, cfg.fractal_left, cfg.fractal_right)
+    out: dict[str, AnchoredVwap] = {}
+    for kind in ("high", "low"):
+        latest = next((s for s in reversed(swings) if s.kind == kind), None)
+        if latest is None:
+            continue
+        if latest.time < d1.index[0]:
+            # Part of the swing week is missing from D1, so its extreme bar may be too.
+            log.info("anchored VWAP from W1 swing %s skipped: week %s predates D1 history", kind, latest.time.date())
+            continue
+        position = ind.extreme_position(d1, latest.time, latest.time + pd.Timedelta(days=7), kind)
+        value = None if position is None else ind.anchored_vwap(d1, position)
+        if value is None:
+            log.info("anchored VWAP from W1 swing %s skipped: no D1 bars or no volume", kind)
+            continue
+        anchor_price = float(d1[kind].iloc[position])
+        if abs(anchor_price - latest.price) > 10 ** -digits:
+            log.warning(
+                "W1 swing %s %s differs from its D1 extreme %s; check server_utc_offset_hours",
+                kind,
+                latest.price,
+                anchor_price,
+            )
+        out[f"from_w1_swing_{kind}"] = AnchoredVwap(
+            anchor_time_utc=d1.index[position].to_pydatetime(),
+            anchor_price=round(anchor_price, digits),
+            value=round(value, digits),
+            price_above=price > value,
+            distance_atr_d1=round(abs(price - value) / atr_d1, 2),
+        )
+    return out
+
+
+def trading_range_snapshot(
+    d1: pd.DataFrame, atr_d1: float, volume_cfg: VolumeConfig, cfg: WyckoffConfig, digits: int
+) -> TradingRangeSnapshot | None:
+    """The D1 sideways range and any fresh spring or UTAD candidate, or None when price is trending."""
+    rel_volume = ind.relative_volume(d1["tick_volume"], volume_cfg.rel_volume_period)
+    found = ind.find_trading_range(
+        d1,
+        atr_d1,
+        rel_volume,
+        min_bars=cfg.range_min_bars,
+        max_bars=cfg.range_max_bars,
+        max_width_atr=cfg.range_max_width_atr,
+        recent_bars=cfg.recent_bars,
+    )
+    if found is None:
+        return None
+
+    def range_break(position: int | None, column: str) -> RangeBreak | None:
+        if position is None:
+            return None
+        return RangeBreak(
+            time_utc=d1.index[position].to_pydatetime(),
+            extreme=round(float(d1[column].iloc[position]), digits),
+            close=round(float(d1["close"].iloc[position]), digits),
+            rel_volume=_round(rel_volume.iloc[position]),
+        )
+
+    return TradingRangeSnapshot(
+        low=round(found.low, digits),
+        high=round(found.high, digits),
+        bars=found.bars,
+        start_utc=d1.index[found.start].to_pydatetime(),
+        end_utc=d1.index[found.end].to_pydatetime(),
+        width_atr_d1=round((found.high - found.low) / atr_d1, 2),
+        volume_trend=_round(found.volume_trend),
+        spring_candidate=range_break(found.spring_position, "low"),
+        utad_candidate=range_break(found.utad_position, "high"),
     )
 
 
@@ -163,7 +343,8 @@ def build_snapshot(
     }
 
     mid = (tick.bid + tick.ask) / 2
-    atr_d1 = float(ind.atr(frames[Timeframe.D1], app.indicators.atr_period).iloc[-1])
+    d1 = frames[Timeframe.D1]
+    atr_d1 = float(ind.atr(d1, app.indicators.atr_period).iloc[-1])
     utc_now = server_to_utc(now, offset)
     log.info("snapshot %s (%s) at %s UTC", base_symbol, spec.name, utc_now.isoformat())
 
@@ -171,8 +352,12 @@ def build_snapshot(
         symbol=base_symbol,
         broker_symbol=spec.name,
         timeframes={
-            tf.value: timeframe_snapshot(frames[tf], app.indicators, spec.digits, mid, atr_d1) for tf in TIMEFRAMES
+            tf.value: timeframe_snapshot(frames[tf], tf, app.indicators, app.volume, spec.digits, mid, atr_d1)
+            for tf in TIMEFRAMES
         },
+        vsa_d1=vsa_snapshot(d1, app.indicators.atr_period, app.volume),
+        anchored_vwap=anchored_vwap_snapshot(frames[Timeframe.W1], d1, app.indicators, spec.digits, mid, atr_d1),
+        trading_range_d1=trading_range_snapshot(d1, atr_d1, app.volume, app.wyckoff, spec.digits),
         market=MarketInfo(
             bid=tick.bid,
             ask=tick.ask,

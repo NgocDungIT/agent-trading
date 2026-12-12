@@ -90,3 +90,19 @@ def test_news_times_must_carry_a_timezone(tmp_path):
         load_yaml(tmp_path, "risk: {max_lot: 1, news_events_utc: ['2026-12-16T13:30:00']}\n")
     ok = load_yaml(tmp_path, "risk: {max_lot: 1, news_events_utc: ['2026-12-16T13:30:00Z']}\n")
     assert ok.app.risk.news_events_utc[0].tzinfo is not None
+
+
+def test_wyckoff_range_bounds_must_be_ordered(tmp_path):
+    with pytest.raises(ConfigError, match="range_min_bars"):
+        load_yaml(tmp_path, "risk: {max_lot: 1}\nwyckoff: {range_min_bars: 50, range_max_bars: 30}\n")
+
+
+def test_repository_settings_load_volume_and_wyckoff(tmp_path):
+    app = load_settings(env_file=tmp_path / "none.env").app
+    assert app.volume.rel_volume_period == 20 and app.volume.vsa_recent_bars == 5
+    assert app.wyckoff.range_min_bars <= app.wyckoff.range_max_bars
+
+
+def test_min_bars_must_cover_h4_same_time_of_day_volume(tmp_path):
+    with pytest.raises(ConfigError, match="indicators need"):
+        load_yaml(tmp_path, "risk: {max_lot: 1}\nvolume: {rel_volume_period: 50}\n")

@@ -73,7 +73,7 @@ Kiểm tra bằng pydantic. `setup_id` phải trùng với setup đã gửi. `co
 ## Prompt (`prompts/filter_system.md`)
 
 - Chỉ dùng số liệu được cung cấp, không bịa giá. Được khuyến khích trả về `REJECT`.
-- Giải thích các trường khối lượng. Đây là tick volume, chỉ có ý nghĩa khi so sánh tương đối. BTC có khối lượng thấp hơn vào cuối tuần.
+- Giải thích các trường khối lượng. Đây là tick volume, chỉ có ý nghĩa khi so sánh tương đối. BTC có khối lượng thấp hơn vào cuối tuần, nên nến thứ Bảy và Chủ Nhật hay có `rel_volume` thấp và hay bị gắn cờ `no_demand`/`no_supply`. Những cờ này không mang ý nghĩa như vào ngày thường.
 - Từ chối khi bối cảnh cho thấy đang phân phối ngược hướng lệnh mua (UTAD, `upthrust` với khối lượng lớn ở vùng cản), hoặc đang tích lũy ngược hướng lệnh bán.
 
 ## Thử Claude trên dữ liệu quá khứ (chuyển từ phase replay cũ)

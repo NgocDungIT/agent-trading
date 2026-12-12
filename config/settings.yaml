@@ -28,6 +28,27 @@ indicators:
   fractal_left: 2
   fractal_right: 2
   zone_tolerance_atr: 0.5   # swings within 0.5 x ATR of their timeframe form one zone
+  # Direction (up/down/neutral) = close vs the slope EMA, slope beyond this %, structure not opposite.
+  direction_min_slope_pct: 0.0
+
+# Tick-volume features. MT5 CFDs only report tick volume, so it is only compared with itself.
+# Starting values, to be calibrated with the backtest.
+volume:
+  rel_volume_period: 20     # volume / mean of the previous 20 bars (H4: the same time of day)
+  narrow_range_atr: 0.7     # bar range <= 0.7 x ATR counts as narrow
+  high_volume: 1.5          # relative volume for an upthrust
+  climax_volume: 2.0        # relative volume for stopping volume
+  extreme_lookback: 10      # new high/low versus the previous 10 bars
+  upthrust_max_close_location: 0.33
+  stopping_min_close_location: 0.5
+  vsa_recent_bars: 5        # D1 bars listed in the snapshot
+
+# D1 sideways range facts for Wyckoff reading. Starting values, to be calibrated with the backtest.
+wyckoff:
+  range_min_bars: 20
+  range_max_bars: 120
+  range_max_width_atr: 6.0  # high-low span of the range <= 6 x ATR D1
+  recent_bars: 5            # newest bars kept outside the range to spot spring/UTAD candidates
 
 # Trading sessions in UTC hours, [start, end). Overlaps are allowed.
 sessions_utc:

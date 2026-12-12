@@ -36,7 +36,7 @@ Vì code là bên quyết định vào và thoát lệnh, toàn bộ chiến lư
 |---|-------|-------|--------|--------|
 | 1 | [Cài đặt Mac công ty và kiểm chứng MT5](./phase-01-mac-setup-and-mt5-spike.md) | — | 3h | In progress |
 | 2 | [Nền tảng: config, MT5Client, data, chỉ báo, snapshot](./phase-02-foundation.md) | Giai đoạn 1 | 2d | In progress (chờ dữ liệu thật) |
-| 3 | [Chỉ báo dài hạn: hướng, khối lượng, VSA, anchored VWAP, vùng Wyckoff](./phase-03-long-term-volume-indicators.md) | Mới | 1.5d | Pending |
+| 3 | [Chỉ báo dài hạn: hướng, khối lượng, VSA, anchored VWAP, vùng Wyckoff](./phase-03-long-term-volume-indicators.md) | Mới | 1.5d | In progress (code xong, chờ dữ liệu thật) |
 | 4 | [Chiến lược bằng code và backtest](./phase-04-code-strategy-and-backtest.md) | Thay Giai đoạn 5 | 3d | Pending |
 | 5 | [Claude làm bộ lọc, SIGNAL_ONLY, Telegram, journal](./phase-05-claude-filter-signal-only.md) | Giai đoạn 2 | 2d | Pending |
 | 6 | [Risk, executor, quản lý lệnh, SEMI_AUTO, kill switch](./phase-06-risk-executor-position-management.md) | Giai đoạn 3 | 3d | Pending |

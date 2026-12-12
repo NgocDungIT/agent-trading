@@ -23,6 +23,7 @@ from pydantic import (
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
 DEFAULT_SETTINGS_FILE = PROJECT_ROOT / "config" / "settings.yaml"
+H4_BARS_PER_DAY = 6
 
 
 class ConfigError(Exception):
@@ -89,6 +90,8 @@ class IndicatorConfig(_Strict):
     fractal_left: int = Field(default=2, ge=1)
     fractal_right: int = Field(default=2, ge=1)
     zone_tolerance_atr: float = Field(default=0.5, gt=0)
+    # Trend direction compares the close with the slope EMA and needs its slope beyond this.
+    direction_min_slope_pct: float = Field(default=0.0, ge=0)
 
     @model_validator(mode="after")
     def _slope_period_is_an_ema(self) -> IndicatorConfig:
@@ -96,6 +99,34 @@ class IndicatorConfig(_Strict):
             raise ValueError("ema_periods must all be >= 2")
         if self.ema_slope_period not in self.ema_periods:
             raise ValueError("ema_slope_period must be one of ema_periods")
+        return self
+
+
+class VolumeConfig(_Strict):
+    """Tick-volume features. Thresholds are starting values to calibrate with the backtest."""
+
+    rel_volume_period: int = Field(default=20, ge=2)
+    narrow_range_atr: float = Field(default=0.7, gt=0)
+    high_volume: float = Field(default=1.5, gt=0)
+    climax_volume: float = Field(default=2.0, gt=0)
+    extreme_lookback: int = Field(default=10, ge=1)
+    upthrust_max_close_location: float = Field(default=0.33, ge=0, le=1)
+    stopping_min_close_location: float = Field(default=0.5, ge=0, le=1)
+    vsa_recent_bars: int = Field(default=5, ge=1)
+
+
+class WyckoffConfig(_Strict):
+    """D1 sideways-range detection. Thresholds are starting values to calibrate with the backtest."""
+
+    range_min_bars: int = Field(default=20, ge=5)
+    range_max_bars: int = Field(default=120, ge=5)
+    range_max_width_atr: float = Field(default=6.0, gt=0)
+    recent_bars: int = Field(default=5, ge=1)
+
+    @model_validator(mode="after")
+    def _min_not_above_max(self) -> WyckoffConfig:
+        if self.range_min_bars > self.range_max_bars:
+            raise ValueError("range_min_bars must not exceed range_max_bars")
         return self
 
 
@@ -135,6 +166,8 @@ class AppSettings(_Strict):
     symbols: dict[str, SymbolConfig]
     data: DataConfig = DataConfig()
     indicators: IndicatorConfig = IndicatorConfig()
+    volume: VolumeConfig = VolumeConfig()
+    wyckoff: WyckoffConfig = WyckoffConfig()
     sessions_utc: dict[str, tuple[int, int]]
     macro_context: str = ""
     rules: RulesConfig = RulesConfig()
@@ -149,6 +182,10 @@ class AppSettings(_Strict):
             ind.rsi_period + 1,
             ind.atr_period,
             ind.fractal_left + ind.fractal_right + 1,
+            self.volume.rel_volume_period + 1,
+            # H4 compares each bar with the same time of day: about six bars per day.
+            self.volume.rel_volume_period * H4_BARS_PER_DAY + 1,
+            self.wyckoff.range_min_bars + self.wyckoff.recent_bars,
         )
         if self.data.min_bars < needed:
             raise ValueError(f"data.min_bars ({self.data.min_bars}) is below the {needed} bars the indicators need")

@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Chỉ báo dài hạn: hướng xu hướng, khối lượng, VSA, anchored VWAP, vùng Wyckoff"
-status: pending
+status: in-progress
 priority: P1
 effort: "1.5d"
 dependencies: [2]
@@ -79,3 +79,19 @@ Mọi ngưỡng đặt trong `settings.yaml`, mục `volume` và `wyckoff`. Giá
 
 - Tick volume của mỗi sàn mỗi khác, và chỉ có nghiên cứu cũ trên các cặp FX chính cho thấy nó tương quan với khối lượng thật. Cách giảm rủi ro: chỉ dùng so sánh tương đối, và để backtest ở phase 4 quyết định bộ lọc khối lượng có giúp được gì không.
 - BTC có khối lượng cuối tuần thấp hơn, nên `rel_volume` D1 của BTC bị lệch vào thứ Bảy và Chủ Nhật. Prompt ở phase 5 phải ghi rõ điều này.
+
+## Trạng thái (2026-12-13)
+
+Đã viết xong code và test. `pytest`: 90 passed, test `mt5` bị bỏ qua theo mặc định. Lệnh `snapshot` với Mock in ra đủ các trường mới.
+
+**Bước 1 chưa làm được:** terminal MT5 trên máy Windows chưa đăng nhập tài khoản demo, nên chưa kiểm tra được dữ liệu thật. Khi đăng nhập được, cần kiểm tra:
+- `real_volume` và `tick_volume` trên dữ liệu thật;
+- XAUUSD có nến D1 ngắn vào Chủ Nhật không (phase 1, bước 15).
+
+Theo kiểm tra của reviewer trên dữ liệu giả lập: nếu có nến D1 ngắn ngày Chủ Nhật thì phần lớn các nến đó bị gắn cờ `no_demand` hoặc `no_supply`, và `rel_volume` của các ngày thường bị đẩy lên khoảng 18%. Khi đó phải gộp hoặc bỏ nến Chủ Nhật ở tầng `data` trước khi tin vào cờ VSA của vàng.
+
+Cách cài đặt đã chốt khi làm:
+- `rel_volume` của H4 so với 20 nến **cùng khung giờ** gần nhất. Với vàng, 20 nến này trải ra khoảng 28 ngày lịch vì có cuối tuần, không phải đúng 20 ngày lịch.
+- Vùng đi ngang phải kết thúc đúng ở nến ngay trước 5 nến gần nhất. Nếu chính nến đó là nến rộng, nằm ngoài vùng cũ, thì không báo vùng nào.
+- Anchored VWAP bỏ qua swing W1 nếu tuần của swing đó cũ hơn đầu lịch sử D1, vì lúc đó có thể thiếu nến cực trị. Nếu giá của swing W1 khác với cực trị trên nến D1 thì ghi cảnh báo: đây là dấu hiệu `server_utc_offset_hours` bị sai.
+- Kiểm tra số nến tối thiểu giờ tính thêm phần H4 (`rel_volume_period × 6 + 1`) và phần vùng đi ngang (`range_min_bars + recent_bars`).
