@@ -6,6 +6,9 @@ symbols:
     broker_symbol: null
     # Max spread in price units. PLACEHOLDER: calibrate against real Exness spreads before phase 4.
     max_spread_price: 0.50
+    # Gold reopens late on Sunday: Exness data has a Sunday D1 stub with ~5% of a normal day's
+    # tick volume and ~27% of its range (checked on demo data). Fold it into Monday.
+    merge_sunday_d1: true
   BTCUSD:
     broker_symbol: null
     max_spread_price: 30.0

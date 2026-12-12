@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "Nền tảng: config, MT5Client, data, chỉ báo, snapshot"
-status: in-progress
+status: completed
 priority: P1
 effort: "2d"
 dependencies: []
@@ -105,6 +105,8 @@ Khác so với kế hoạch ban đầu:
 - **Giờ server:** độ lệch lấy theo config (mặc định 0). Lệnh CLI cảnh báo khi tick mới nhất cho thấy một độ lệch khác. Mình không tự suy ra độ lệch, vì khi mọi thị trường đóng cửa thì tick đã cũ và suy ra sẽ sai.
 - **"Bây giờ"** là thời gian tick mới nhất của tất cả symbol được cấu hình. BTC giao dịch cả cuối tuần, nên các nến thứ Sáu của XAU được tính là đã đóng. Snapshot có thêm trường `tick_age_minutes`.
 - Config từ chối `min_bars` nhỏ hơn số nến mà chỉ báo cần (200 cho EMA200), và từ chối giờ tin tức không có múi giờ.
+
+**Cập nhật 2026-12-13:** đã xuất dữ liệu thật từ Exness demo vào `data/sample/`. Tên symbol không có hậu tố (`XAUUSD`, `BTCUSD`). BTCUSD có 491 nến W1, XAUUSD có 674. `pytest -m mt5` qua. Lệnh `snapshot` chạy được với cả hai symbol.
 
 ## Rủi ro
 

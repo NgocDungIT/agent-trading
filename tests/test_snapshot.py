@@ -101,7 +101,10 @@ def test_anchored_vwap_anchors_inside_the_w1_swing_week(client, settings):
 
 
 def test_trading_range_reported_when_d1_moves_sideways(settings, tmp_path):
-    """Flattened D1 bars form a range as long as the configured maximum."""
+    """Flattened D1 bars form a range as long as the configured maximum.
+
+    BTCUSD keeps its Sunday D1 bars, so bar positions match the CSV one to one.
+    """
     flat = write_dataset(tmp_path / "flat")
     for path in flat.glob("*_D1.csv"):
         rates = pd.read_csv(path)
@@ -111,12 +114,12 @@ def test_trading_range_reported_when_d1_moves_sideways(settings, tmp_path):
         rates.to_csv(path, index=False)
     c = MockMT5Client(flat)
     c.connect()
-    snap = build_snapshot(c, settings, "XAUUSD")
+    snap = build_snapshot(c, settings, "BTCUSD")
     r = snap.trading_range_d1
     assert r is not None
     assert r.bars == settings.app.wyckoff.range_max_bars
     assert r.low < r.high and r.width_atr_d1 <= settings.app.wyckoff.range_max_width_atr
-    d1_times = pd.read_csv(flat / "XAUUSDm_D1.csv")["time"]
+    d1_times = pd.read_csv(flat / "BTCUSDm_D1.csv")["time"]
     # The forming bar is dropped, then the newest `recent_bars` closed bars stay outside the range.
     expected_end = pd.Timestamp(d1_times.iloc[-2 - settings.app.wyckoff.recent_bars], unit="s", tz="UTC")
     assert pd.Timestamp(r.end_utc) == expected_end

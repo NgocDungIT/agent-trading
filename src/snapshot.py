@@ -338,7 +338,9 @@ def build_snapshot(
     tick = client.tick(spec.name)
     now = max(now_server if now_server is not None else server_now(client, settings), tick.time_server)
     frames = {
-        tf: get_closed_bars(client, spec.name, tf, now, app.data.bars, app.data.min_bars, offset)
+        tf: get_closed_bars(
+            client, spec.name, tf, now, app.data.bars, app.data.min_bars, offset, sym_cfg.merge_sunday_d1
+        )
         for tf in TIMEFRAMES
     }
 

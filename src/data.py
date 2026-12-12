@@ -30,6 +30,40 @@ def estimate_utc_offset_hours(fresh_time_server: int, utc_epoch: float) -> int:
     return round((fresh_time_server - utc_epoch) / 3_600)
 
 
+def merge_sunday_into_monday(done: pd.DataFrame) -> pd.DataFrame:
+    """Fold each Sunday D1 bar (server clock) into the Monday bar that follows it.
+
+    Markets that open late on Sunday leave a stub bar of an hour or two. Left alone it reads as a
+    quiet, narrow day and drags ATR, swings and relative volume. The merged bar keeps Sunday's open
+    time and open price, the wider high/low, Monday's close and spread, and the summed volume. A
+    Sunday bar whose Monday is not closed yet is dropped, so it joins the Monday bar once that closes.
+    """
+    weekday = pd.to_datetime(done["time"], unit="s").dt.day_of_week.to_numpy()
+    rows = done.reset_index(drop=True)
+    keep: list[pd.Series] = []
+    i = 0
+    while i < len(rows):
+        bar = rows.iloc[i]
+        if weekday[i] != 6:
+            keep.append(bar)
+            i += 1
+            continue
+        if i + 1 < len(rows) and rows.at[i + 1, "time"] - bar["time"] == Timeframe.D1.seconds:
+            monday = rows.iloc[i + 1].copy()
+            monday["time"] = bar["time"]
+            monday["open"] = bar["open"]
+            monday["high"] = max(bar["high"], monday["high"])
+            monday["low"] = min(bar["low"], monday["low"])
+            for column in ("tick_volume", "real_volume"):
+                if column in rows:
+                    monday[column] = bar[column] + monday[column]
+            keep.append(monday)
+            i += 2
+        else:
+            i += 1  # no closed Monday right after it: drop the stub
+    return pd.DataFrame(keep, columns=done.columns).astype(done.dtypes.to_dict())
+
+
 def closed_bars(
     raw: pd.DataFrame,
     timeframe: Timeframe,
@@ -37,13 +71,18 @@ def closed_bars(
     count: int,
     min_bars: int,
     utc_offset_hours: int,
+    merge_sunday: bool = False,
 ) -> pd.DataFrame:
     """Keep only bars that have closed by `now_server`, return the last `count` of them.
 
+    With `merge_sunday`, D1 Sunday stubs are folded into Monday first (see `merge_sunday_into_monday`).
     The result is indexed by bar open time in UTC and has columns open/high/low/close/tick_volume/spread.
     """
     _validate(raw)
-    done = raw[raw["time"] + timeframe.seconds <= now_server].tail(count)
+    done = raw[raw["time"] + timeframe.seconds <= now_server]
+    if merge_sunday and timeframe == Timeframe.D1:
+        done = merge_sunday_into_monday(done)
+    done = done.tail(count)
     if len(done) < min_bars:
         raise InsufficientDataError(f"{timeframe.value}: {len(done)} closed bars, need at least {min_bars}")
     frame = done[OHLC + ["tick_volume", "spread"]].astype(float)
@@ -60,10 +99,11 @@ def get_closed_bars(
     count: int,
     min_bars: int,
     utc_offset_hours: int,
+    merge_sunday: bool = False,
 ) -> pd.DataFrame:
     """Fetch `count` + 1 bars (the newest may still be forming) and return the closed ones."""
     raw = client.get_rates(symbol, timeframe, count + 1)
-    return closed_bars(raw, timeframe, now_server, count, min_bars, utc_offset_hours)
+    return closed_bars(raw, timeframe, now_server, count, min_bars, utc_offset_hours, merge_sunday)
 
 
 def _validate(raw: pd.DataFrame) -> None:

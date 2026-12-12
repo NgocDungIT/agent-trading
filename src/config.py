@@ -67,6 +67,8 @@ class EnvSettings(_Strict):
 class SymbolConfig(_Strict):
     broker_symbol: str | None = None
     max_spread_price: float = Field(gt=0)
+    # Fold the short Sunday D1 bar into Monday (markets that reopen late on Sunday, e.g. gold).
+    merge_sunday_d1: bool = False
 
 
 class DataConfig(_Strict):

@@ -1,0 +1,48 @@
+{
+  "account": {
+    "login": 0,
+    "trade_mode": 0,
+    "currency": "USD",
+    "balance": 1000.0,
+    "equity": 1000.0,
+    "server": "Exness-MT5Trial17"
+  },
+  "symbols": [
+    {
+      "spec": {
+        "name": "XAUUSD",
+        "digits": 3,
+        "point": 0.001,
+        "tick_size": 0.001,
+        "tick_value": 0.1,
+        "volume_min": 0.01,
+        "volume_max": 200.0,
+        "volume_step": 0.01,
+        "trade_allowed": true
+      },
+      "tick": {
+        "time_server": 1797026279,
+        "bid": 3731.816,
+        "ask": 3731.956
+      }
+    },
+    {
+      "spec": {
+        "name": "BTCUSD",
+        "digits": 2,
+        "point": 0.01,
+        "tick_size": 0.01,
+        "tick_value": 0.01,
+        "volume_min": 0.01,
+        "volume_max": 200.0,
+        "volume_step": 0.01,
+        "trade_allowed": true
+      },
+      "tick": {
+        "time_server": 1797099998,
+        "bid": 47735.2,
+        "ask": 47739.68
+      }
+    }
+  ]
+}

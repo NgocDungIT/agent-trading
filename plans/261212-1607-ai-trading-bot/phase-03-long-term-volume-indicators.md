@@ -1,7 +1,7 @@
 ---
 phase: 3
 title: "Chỉ báo dài hạn: hướng xu hướng, khối lượng, VSA, anchored VWAP, vùng Wyckoff"
-status: in-progress
+status: completed
 priority: P1
 effort: "1.5d"
 dependencies: [2]
@@ -84,11 +84,13 @@ Mọi ngưỡng đặt trong `settings.yaml`, mục `volume` và `wyckoff`. Giá
 
 Đã viết xong code và test. `pytest`: 90 passed, test `mt5` bị bỏ qua theo mặc định. Lệnh `snapshot` với Mock in ra đủ các trường mới.
 
-**Bước 1 chưa làm được:** terminal MT5 trên máy Windows chưa đăng nhập tài khoản demo, nên chưa kiểm tra được dữ liệu thật. Khi đăng nhập được, cần kiểm tra:
-- `real_volume` và `tick_volume` trên dữ liệu thật;
-- XAUUSD có nến D1 ngắn vào Chủ Nhật không (phase 1, bước 15).
-
-Theo kiểm tra của reviewer trên dữ liệu giả lập: nếu có nến D1 ngắn ngày Chủ Nhật thì phần lớn các nến đó bị gắn cờ `no_demand` hoặc `no_supply`, và `rel_volume` của các ngày thường bị đẩy lên khoảng 18%. Khi đó phải gộp hoặc bỏ nến Chủ Nhật ở tầng `data` trước khi tin vào cờ VSA của vàng.
+**Bước 1, kiểm tra trên dữ liệu thật (Exness demo, `Exness-MT5Trial17`, xuất ngày 2026-12-13):**
+- `real_volume` = 0 ở mọi nến của cả XAUUSD và BTCUSD. `tick_volume` không có nến nào bằng 0.
+- `tick_volume` H4 thay đổi rõ theo phiên. Với XAUUSD, trung vị nến 12:00 UTC là 87,505, nến 20:00 UTC là 14,008. Vì vậy H4 phải so theo cùng khung giờ, như đã thiết kế.
+- **XAUUSD có nến D1 ngắn vào Chủ Nhật:** 116 nến, khối lượng khoảng 5% và biên độ khoảng 27% so với ngày thường. Đã xử lý ở tầng `data`: `symbols.XAUUSD.merge_sunday_d1: true` gộp nến Chủ Nhật vào nến thứ Hai ngay sau nó. Nếu thứ Hai chưa đóng thì nến Chủ Nhật được giữ lại chờ.
+- BTCUSD giao dịch đủ 7 ngày, nến Chủ Nhật là ngày bình thường, nên không gộp.
+- Snapshot của cả hai symbol chạy được trên dữ liệu thật, và `pytest -m mt5` qua.
+- Còn lại một điểm nhỏ: nến H4 20:00 UTC ngày Chủ Nhật của vàng chỉ có khoảng 2 giờ giao dịch, nên `rel_volume` của nến này thấp hơn thực tế. Chưa xử lý.
 
 Cách cài đặt đã chốt khi làm:
 - `rel_volume` của H4 so với 20 nến **cùng khung giờ** gần nhất. Với vàng, 20 nến này trải ra khoảng 28 ngày lịch vì có cuối tuần, không phải đúng 20 ngày lịch.

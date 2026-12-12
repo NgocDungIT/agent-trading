@@ -53,3 +53,58 @@ def test_bad_data_rejected(corrupt):
     raw = synthetic_rates(Timeframe.H4, 20, 100.0, FORMING_OPEN[Timeframe.H4])
     with pytest.raises(BadDataError):
         closed_bars(corrupt(raw), Timeframe.H4, NOW_SERVER, count=10, min_bars=5, utc_offset_hours=0)
+
+
+def d1_rates(days: list[str], highs: list[float], lows: list[float], volumes: list[float]) -> pd.DataFrame:
+    times = [int(pd.Timestamp(d).timestamp()) for d in days]
+    return pd.DataFrame(
+        {
+            "time": times,
+            "open": [(h + l) / 2 for h, l in zip(highs, lows)],
+            "high": highs,
+            "low": lows,
+            "close": [h - 0.1 for h in highs],
+            "tick_volume": volumes,
+            "spread": [10, 20, 30, 40, 50][: len(days)],
+            "real_volume": [0] * len(days),
+        }
+    )
+
+
+# Friday, Sunday stub, Monday, Tuesday.
+WEEK = ["2026-01-02", "2026-01-04", "2026-01-05", "2026-01-06"]
+
+
+def test_sunday_stub_is_folded_into_monday():
+    raw = d1_rates(WEEK, [110, 108, 112, 113], [100, 105, 103, 104], [1000, 50, 900, 800])
+    now = int(pd.Timestamp("2026-01-07").timestamp())
+    out = closed_bars(raw, Timeframe.D1, now, count=10, min_bars=1, utc_offset_hours=0, merge_sunday=True)
+    assert [t.strftime("%a") for t in out.index] == ["Fri", "Sun", "Tue"]
+    merged = out.iloc[1]
+    sunday, monday = raw.iloc[1], raw.iloc[2]
+    assert merged["open"] == sunday["open"] and merged["close"] == monday["close"]
+    assert (merged["high"], merged["low"]) == (112, 103)
+    assert merged["tick_volume"] == 950 and merged["spread"] == monday["spread"]
+
+
+def test_sunday_stub_waits_while_monday_is_forming():
+    raw = d1_rates(WEEK[:3], [110, 108, 112], [100, 105, 103], [1000, 50, 900])
+    monday_noon = int(pd.Timestamp("2026-01-05 12:00").timestamp())
+    out = closed_bars(raw, Timeframe.D1, monday_noon, count=10, min_bars=1, utc_offset_hours=0, merge_sunday=True)
+    assert [t.strftime("%a") for t in out.index] == ["Fri"]
+
+
+def test_sunday_bars_kept_without_the_flag_or_off_d1():
+    raw = d1_rates(WEEK, [110, 108, 112, 113], [100, 105, 103, 104], [1000, 50, 900, 800])
+    now = int(pd.Timestamp("2026-01-07").timestamp())
+    assert len(closed_bars(raw, Timeframe.D1, now, count=10, min_bars=1, utc_offset_hours=0)) == 4
+    assert len(closed_bars(raw, Timeframe.H4, now, count=10, min_bars=1, utc_offset_hours=0, merge_sunday=True)) == 4
+
+
+def test_merge_happens_before_count_and_min_bars():
+    raw = d1_rates(WEEK, [110, 108, 112, 113], [100, 105, 103, 104], [1000, 50, 900, 800])
+    now = int(pd.Timestamp("2026-01-07").timestamp())
+    with pytest.raises(InsufficientDataError, match="3 closed bars"):
+        closed_bars(raw, Timeframe.D1, now, count=10, min_bars=4, utc_offset_hours=0, merge_sunday=True)
+    out = closed_bars(raw, Timeframe.D1, now, count=2, min_bars=1, utc_offset_hours=0, merge_sunday=True)
+    assert [t.strftime("%a") for t in out.index] == ["Sun", "Tue"]
