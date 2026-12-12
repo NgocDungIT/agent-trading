@@ -32,7 +32,7 @@ from src.logging_setup import setup_logging
 from src.metrics import compute_metrics
 from src.mt5_client import Tick, Timeframe
 from src.signal_cycle import setup_payload
-from src.snapshot import MarketFrames, snapshot_from_frames
+from src.snapshot import TIMEFRAMES, MarketFrames, snapshot_from_frames
 
 
 def market_at(history: bt.History, app: AppSettings, entry_bar: pd.Timestamp) -> MarketFrames:
@@ -44,7 +44,7 @@ def market_at(history: bt.History, app: AppSettings, entry_bar: pd.Timestamp) ->
     bid = float(row["open"])
     tick = Tick(time_server=now, bid=bid, ask=bid + float(row["spread"]) * history.spec.point)
     merge = app.symbols[history.symbol].merge_sunday_d1
-    frames = {tf: bt._window(history.raw[tf], tf, now, app, merge and tf == Timeframe.D1) for tf in Timeframe}
+    frames = {tf: bt._window(history.raw[tf], tf, now, app, merge and tf == Timeframe.D1) for tf in TIMEFRAMES}
     return MarketFrames(history.spec, tick, now, frames)
 
 

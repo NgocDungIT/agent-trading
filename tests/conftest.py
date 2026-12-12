@@ -20,6 +20,7 @@ from src.mt5_client import RATE_COLUMNS, Timeframe
 NOW_SERVER = int(pd.Timestamp("2026-01-05 10:30").timestamp())
 # Open time of the bar that is still forming at NOW_SERVER, per timeframe.
 FORMING_OPEN = {
+    Timeframe.H1: pd.Timestamp("2026-01-05 10:00"),
     Timeframe.H4: pd.Timestamp("2026-01-05 08:00"),
     Timeframe.D1: pd.Timestamp("2026-01-05 00:00"),
     Timeframe.W1: pd.Timestamp("2026-01-04 00:00"),  # MT5 weekly bars open on Sunday

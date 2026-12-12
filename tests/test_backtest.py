@@ -12,7 +12,7 @@ from tests.conftest import write_dataset
 @pytest.fixture
 def history(tmp_path, settings):
     data = write_dataset(tmp_path / "history", count=400)
-    return bt.load_history(data, "XAUUSD", settings.app)
+    return bt.load_history(data, "XAUUSD", settings.app, tuple(Timeframe))
 
 
 def loose(app):
@@ -30,20 +30,25 @@ def truncated(history, cut_server: int):
     return bt.History(history.symbol, history.spec, raw)
 
 
-def test_replay_does_not_look_ahead(history, settings):
+LADDERS = pytest.mark.parametrize("ladder", list(bt.LADDERS.values()), ids=list(bt.LADDERS))
+
+
+@LADDERS
+def test_replay_does_not_look_ahead(history, settings, ladder):
     app = loose(settings.app)
-    h4_times = history.raw[Timeframe.H4]["time"]
-    cut = int(h4_times.iloc[-60])
+    trigger_times = history.raw[ladder.trigger]["time"]
+    cut = int(trigger_times.iloc[-60])
     end = pd.Timestamp(cut, unit="s", tz="UTC")  # server offset is 0 in settings.yaml
-    full = bt.run_backtest(history, app, end=end)
-    short = bt.run_backtest(truncated(history, cut), app, end=end)
+    full = bt.run_backtest(history, app, end=end, ladder=ladder)
+    short = bt.run_backtest(truncated(history, cut), app, end=end, ladder=ladder)
     assert full.trades == short.trades
     assert full.reasons == short.reasons
     assert sum(full.reasons.values()) > 0
 
 
-def test_replay_trades_and_books_compounded_pnl(history, settings):
-    result = bt.run_backtest(history, loose(settings.app))
+@LADDERS
+def test_replay_trades_and_books_compounded_pnl(history, settings, ladder):
+    result = bt.run_backtest(history, loose(settings.app), ladder=ladder)
     assert result.trades, "the loosened rules should trade on the synthetic waves"
     equity = bt.START_EQUITY
     for t in result.trades:
@@ -63,6 +68,34 @@ def test_cli_rejects_unknown_symbol(capsys):
     assert bt.main(["--symbol", "EURUSD"]) == 2
 
 
+@LADDERS
+def test_load_history_reads_only_the_ladder_timeframes(tmp_path, settings, ladder):
+    data = write_dataset(tmp_path / "ladder", count=300)
+    for tf in set(Timeframe) - set(ladder.timeframes):
+        (data / f"XAUUSDm_{tf.value}.csv").unlink()
+    history = bt.load_history(data, "XAUUSD", settings.app, ladder.timeframes)
+    assert set(history.raw) == set(ladder.timeframes)
+
+
+def test_h1_ladder_manages_every_h1_bar_of_a_trade(history, settings, monkeypatch):
+    """An open position on the H1 ladder sees each consecutive H1 bar, not one bar per H4."""
+    h1_opens = pd.to_datetime(history.raw[Timeframe.H1]["time"], unit="s", utc=True)
+    managed = []
+    real_manage = st.manage_position
+
+    def manage_spy(pos, time, *rest):
+        managed.append((pos.opened_at, time))
+        return real_manage(pos, time, *rest)
+
+    monkeypatch.setattr(st, "manage_position", manage_spy)
+    result = bt.run_backtest(history, loose(settings.app), ladder=bt.LADDERS["h1"])
+    assert result.trades
+    for trade in result.trades:
+        seen = [t for opened, t in managed if opened == trade.opened_at]
+        expected = list(h1_opens[(h1_opens >= trade.opened_at) & (h1_opens <= trade.closed_at)])
+        assert seen == expected
+
+
 @pytest.mark.parametrize("tf", list(Timeframe))
 def test_window_sees_only_bars_closed_by_now(history, settings, tf):
     """The replay window equals what an export taken at `now` would give the live bot."""
@@ -75,9 +108,10 @@ def test_window_sees_only_bars_closed_by_now(history, settings, tf):
         assert expected.index[-1] + pd.Timedelta(seconds=tf.seconds) <= pd.Timestamp(now, unit="s", tz="UTC")
 
 
-def test_entries_fill_on_the_bar_after_the_trigger(history, settings, monkeypatch):
-    """Each trade opens on the H4 bar right after the bar whose close triggered it, so the trigger
-    could not have seen that bar."""
+@LADDERS
+def test_entries_fill_on_the_bar_after_the_trigger(history, settings, monkeypatch, ladder):
+    """Each trade opens on the trigger bar right after the bar whose close triggered it, so the
+    trigger could not have seen that bar."""
     triggers = []
     real_trigger = st.h4_trigger
 
@@ -88,9 +122,9 @@ def test_entries_fill_on_the_bar_after_the_trigger(history, settings, monkeypatc
         return fired
 
     monkeypatch.setattr(st, "h4_trigger", spy)
-    result = bt.run_backtest(history, loose(settings.app))
+    result = bt.run_backtest(history, loose(settings.app), ladder=ladder)
     assert result.trades
-    bar_opens = pd.to_datetime(history.raw[Timeframe.H4]["time"], unit="s", utc=True)
+    bar_opens = pd.to_datetime(history.raw[ladder.trigger]["time"], unit="s", utc=True)
     for trade in result.trades:
         previous = bar_opens[bar_opens < trade.opened_at].iloc[-1]
         assert previous in triggers
